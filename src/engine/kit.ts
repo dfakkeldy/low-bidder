@@ -56,7 +56,7 @@ export function housing(parent: T.Object3D, long: number, at: XYZ) {
   const tent = group(parent, ...at), p = new Parts(), half = long / 2, g = new T.CylinderGeometry(3.1, 3.1, long + 1.4, 20, 1, true, 0, Math.PI); g.rotateZ(Math.PI / 2);
   const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xf4f5f2, roughness: .6, side: T.DoubleSide, transparent: true, opacity: .8, emissive: 0xffa040, emissiveIntensity: .12 })); m.rotation.x = 0; m.castShadow = true; tent.add(m);
   for (let k = 0; k <= 9; k++) { const x = -half - .6 + k * (long + 1.2) / 9; let was: XYZ = [x, 0, -3.12]; for (let a = 1; a <= 10; a++) { const t = a / 10 * Math.PI, q: XYZ = [x, Math.sin(t) * 3.12, -Math.cos(t) * 3.12]; p.tube(C.steel, was, q, .04, .04, 5); was = q; } }
-  for (const x of [-12, 0, 12]) p.box(C.red, [x, .8, 3.5], [1.1, .9, .8]).tube(C.yellow, [x, .8, 3.1], [x, .9, 2.6], .28, .28, 10); p.make(tent);
+  for (const x of [-1, 0, 1].map(k => k * Math.min(12, half * .65))) p.box(C.red, [x, .8, 3.5], [1.1, .9, .8]).tube(C.yellow, [x, .8, 3.1], [x, .9, 2.6], .28, .28, 10); p.make(tent);
   return tent;
 }
 

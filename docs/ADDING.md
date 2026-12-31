@@ -24,20 +24,24 @@ A job is one folder in `src/jobs`, one line in `src/board.ts`, and one player fi
 - `right()` is what doing a step properly would cost. It feeds the likely profit. **Give the trap itself no cost there**, or the number gives it away.
 - Only `this.rand()` may be random, so the same seed plays the same game.
 - A storm needs `book.storm`, a `storm` step in the plan, `breather()` and `stormy()`.
+- Set plain fields only. `begin()` starts a new game by copying the fields of a fresh one, so an arrow function kept in a field would still be looking at the old game. Write methods.
+- `during(task, dt, input)` runs a hands-on job each frame. Override it to move the site along with it and to `say()` its sounds. `finished(task)` runs once at the end, `tapped(task)` after a press that did something, and `this.last` is the job just done.
+- A hands-on job costs nothing by itself. Follow it with a `do` that calls `pay(cost, days)` and `record(...)`, and name its steps in that item's `plan`, so the likely profit counts them beforehand.
+- `finish()` asks the engine's own `certificate` question if a fault is hidden (options `tell` and `sign`), or shows the card `clean`. After `tell` comes the card `told`. Your words have to cover all of them.
 - The engine knows six endings: `firstclass`, `poorer`, `paid`, `gone`, `both` and `fine`. `disaster()` adds the job's own.
 
 ## A new hands-on job
 
 Write a class with `kind`, `done` and `step(dt, input)`. Add `tap(at, id)` if it's pressed instead of held. Say how a finger on the picture works with `touch`: `hold` follows it, `tap` taps wherever it goes, `press` taps once for each touch. After `PATIENCE` seconds of idle hands it must finish by itself. The buttons are `Key`s in `words.task()`, the running commentary is `words.live()`, and `place.point()` turns a finger into a spot on the work. Bars, Pour and Lift in `src/engine/tasks.ts` can be used again with other sizes.
 
-It has to work with a mouse, a finger and a keyboard, and with the sound off.
+It has to work with a mouse, a finger and a keyboard, and with the sound off. On a keyboard, **Space** holds, the arrows steer and **1** to **9** press the tap buttons in order. The down arrow holds too, unless the job steers up and down. With nothing to hold, Space and the right arrow tap with no id: do the next sensible thing. Left and right cancel each other out, so nobody can press both at once: use two tap buttons for that.
 
 ## The words (`words.ts`)
 
 - Card ids ending in `!` are stamped Rejected.
 - `pitch` is on the job board. It never gives the trap away.
 - `warn` on a choice is the foreman speaking, on Apprentice only.
-- Every rule quoted anywhere must also be on a page of the folder.
+- Every rule quoted anywhere must also be on a page of the folder. Two are always shown, so there must be a clause called `award` (who wins the bid) and one called `warranty`.
 
 ## The facts (`facts.ts` and `docs/FACTS.md`)
 
@@ -49,6 +53,7 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 - `pick(s, tall, calm)` says where to look from. With `calm` on, the camera holds still.
 - `src/engine/land.ts` draws the country from a `LandMap`: shores, brooks, tide, roads, trees, houses. `rigs.ts` has the machines and people, and `kit.ts` the pieces most sites need.
 - Each fault can be seen where its cause is.
+- Sound: set `hum` each frame in `draw` for engines, wind and water. The names `Sound.event` knows are in `src/engine/sound.ts`. A job's own go in `sounds` in its `index.ts`, made with `tone` and `noise`.
 - Keep a frame under about 250 draws and 250,000 triangles.
 
 ## Night, seasons and tides

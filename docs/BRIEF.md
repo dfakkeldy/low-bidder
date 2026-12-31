@@ -19,7 +19,7 @@ You win by bidding low. Then every rule you skimmed comes back as a cost. Nothin
 Tittle Bridge, the only road to Durrell's Island. The crane is on the mainland and the yard is on the island.
 
 - **The dilemma.** The rig weighs 61,000 kg. The bridge may carry 41,500 kg. The move permit isn't valid on that kind of bridge. All three are in the folder. Your own estimator priced driving it over.
-- **On Apprentice** your foreman tells you to look. **Above that, nobody does.** No card, caption or button may hint at the weight before the crane moves. `test/words.test.mjs` holds us to it.
+- **On Apprentice** your foreman tells you to look. **Above that, nobody does.** No card, caption or button may hint at the weight before the crane moves. `npm test` holds us to it.
 - **The gates.** Footing seen before it's covered. Bars counted. A day's notice before a pour. Nobody patches honeycomb before the Engineer sees it. Deck cover measured. Protection in place before a cold pour.
 - **The date.** No deck from 15 November to 15 April without written approval. A clean job beats the date. A collapsed bridge runs you into it.
 - **The warranty.** One year, and two more for a new structure. Frost, washouts and sinking fill come back inside it, on your bill. Rust takes longer. It comes through after the warranty has run out, and then the province pays and the island drives on it. The game shows you both, and lets you think about it.
@@ -28,7 +28,7 @@ Tittle Bridge, the only road to Durrell's Island. The crane is on the mainland a
 
 - **Plain, dry and fair.** Short sentences. No long dashes. No jokes at anybody's expense.
 - **The real collapse put a worker in hospital.** The fall is quiet: no score, no explosion, no slow motion, no laugh. The first thing said is how the driver is: hurt, but not badly.
-- **The player is the contractor.** Never name the real 2020 contractor, anywhere: not in the game, the docs, a commit or a quoted headline. Leave out the driver's words and the names of local people too. `test/words.test.mjs` checks the files.
+- **The player is the contractor.** Never name the real 2020 contractor, anywhere: not in the game, the docs, a commit or a quoted headline. Leave out the driver's words and the names of local people too. `npm test` checks the files.
 - Nobody in the game is he or she.
 
 ## The look
