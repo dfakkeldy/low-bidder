@@ -1,13 +1,14 @@
-// Plays the built game in real time with one real kind of control: node test/play.mjs mouse|touch|keys
+// Plays the built game in real time with one real kind of control: node test/play.mjs mouse|touch|sideways|keys
+// Touch is a phone held upright. Sideways is a small one on its side.
 // Every press goes through the browser the way a person's would. Nothing is called from inside the game.
 import { mkdirSync } from 'node:fs';
 import { open } from '../tools/browser.mjs';
-const kinds = process.argv.slice(2).length ? process.argv.slice(2) : ['mouse', 'touch', 'keys'], wait = ms => new Promise(r => setTimeout(r, ms));
+const kinds = process.argv.slice(2).length ? process.argv.slice(2) : ['mouse', 'touch', 'sideways', 'keys'], wait = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync('test-results/play', { recursive: true });
 const PICK = { crane: 'strip', footing: 'clean', cage: 'ready', short: 'wait', notice: 'give', honeycomb: 'call', voids: 'call', backfill: 'layers', rock: 'full', chairs: 'close', cure: 'seven', certificate: 'tell' };
 const LIMIT = 170_000;
 const results = await Promise.all(kinds.map(async kind => {
-  const phone = kind === 'touch', { browser, page, problems } = await open({ width: phone ? 360 : 1100, height: phone ? 740 : 720, touch: phone, query: 'mute&seed=7' });
+  const side = kind === 'sideways', phone = side || kind === 'touch', { browser, page, problems } = await open({ width: side ? 640 : phone ? 360 : 1100, height: side ? 360 : phone ? 740 : 720, touch: phone, query: 'mute&seed=7' });
   const cdp = await page.context().newCDPSession(page), started = Date.now(), hands = {};
   const finger = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
   const middle = async sel => { const b = await page.locator(sel).first().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; };
@@ -41,6 +42,8 @@ const results = await Promise.all(kinds.map(async kind => {
           if (await page.evaluate(() => job.sim.card) !== card) throw new Error(`a held key pressed Carry on, and "${card}" went by unread`); leaned = true;
         } else if (down) await hold(''); }
       if (s.mode === 'end') break;
+      // The way to the paperwork stays in reach whatever else is on the screen.
+      if (['choice', 'card', 'task', 'beat', 'winter'].includes(s.mode)) { const over = await page.evaluate(() => { const b = document.querySelector('[data-tool=papers]'), r = b?.getBoundingClientRect(), e = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b ? 'nothing: it is missing' : b.contains(e) ? '' : e?.className || e?.id || 'something'; }); if (over) throw new Error('the paperwork button is under ' + over + ' at ' + at); }
       if (Date.now() - since > 60_000) throw new Error('stuck at ' + at);
       if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { await press('.sheet .btn'); await wait(120); } }
       else if (s.mode === 'beat') {
