@@ -58,10 +58,12 @@ It has to work with a mouse, a finger and a keyboard, and with the sound off. On
 
 Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks each one against its document. Each line of the story has a publisher and a date. Anything invented is in `madeUp`. The real contractor's name goes nowhere but `names` in the player file, as a sha256. A name made only of everyday words goes in `phrases`, hashed whole. A page that names the contractor gets no link: give its publisher and date, and leave out the `url`.
 
+If a rule was written for something else, or a reader needs to know one more thing about it, put that in the clause's `note`. It's printed wherever the rule opens, and in the rule book. When two rules from the same source stand together on a page, `rule(facts, id, 'The law: a load on the hook')` puts other words on the button.
+
 ## The picture (`place.ts`)
 
 - `draw(s, f)` shows exactly what `s.site` says. It keeps no state of its own that the game doesn't know about, apart from smoothing.
-- `pick(s, tall, calm)` says where to look from. With `calm` on, the camera cuts from view to view and holds still in between. Give each view its own name, because the name is how the engine knows it's a new one. Return `true` as a third item for a view that's too far off to glide to, such as another town. The picture cuts to it, and cuts again to whatever comes after.
+- `pick(s, tall, calm, low)` says where to look from. `low` is a phone on its side. With `calm` on, the camera cuts from view to view and holds still in between. Give each view its own name, because the name is how the engine knows it's a new one. Return `true` as a third item for a view that's too far off to glide to, such as another town, or with something in the way. The picture cuts to it, and cuts again to whatever comes after.
 - The deck, ring or hook a player has to touch should be on the screen of an upright phone when a hands-on job starts. The tests check that too.
 - `src/engine/land.ts` draws the country from a `LandMap`: shores, brooks, tide, roads, trees, houses. `rigs.ts` has the machines and people, and `kit.ts` the pieces most sites need.
 - Each fault can be seen where its cause is.

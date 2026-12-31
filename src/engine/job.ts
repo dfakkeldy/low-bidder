@@ -4,8 +4,8 @@ import type { Voice } from './sound.ts';
 import type { Place, Stage } from './stage.ts';
 import type { Beat, Defect, Entry, Sim, Task } from './sim.ts';
 
-/** A rule quoted word for word. `source` is a key in the job's `sources`. */
-export interface Clause { ref: string; about: string; quote: string; source: string }
+/** A rule quoted word for word. `source` is a key in the job's `sources`. note: what a reader should know about it wherever it's shown, such as "Written for paint". No full stop. */
+export interface Clause { ref: string; about: string; quote: string; source: string; note?: string }
 /** One line of the real story, with where it came from. A page that names somebody the game won't is given by its publisher and date alone, with no url. */
 export interface Real { text: string; from: string; url?: string }
 export interface Facts {

@@ -31,8 +31,8 @@ const results = await Promise.all(kinds.map(async kind => {
     else { if (down) { if (phone) await finger('touchEnd', []); else await page.mouse.up(); } if (what) { const p = downAt = spot ?? await middle(`[data-k=${what}]`); if (phone) await finger('touchStart', [p]); else { await page.mouse.move(...p); await page.mouse.down(); } } }
     down = what;
   }
-  /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. */
-  const spotFor = ([u, w]) => page.evaluate(([u, w]) => { let best = null, miss = 9; for (let y = 90; y < innerHeight - 40; y += 14) for (let x = 6; x < innerWidth; x += 12) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = job.world.point(x, y, job.sim), off = p && Math.max(Math.abs(p.u - u), w === null ? 0 : Math.abs(p.v - w)); if (p && off < miss) { miss = off; best = [x, y]; } } return miss < .08 ? best : null; }, [u, w ?? null]);
+  /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. Not right above the words: a finger is wider than a point, and the browser gives it to the panel. */
+  const spotFor = ([u, w]) => page.evaluate(([u, w]) => { let best = null, miss = 9; for (let y = 90; y < innerHeight - 40; y += 14) for (let x = 6; x < innerWidth; x += 12) { if ([0, 14].some(d => document.elementFromPoint(x, y + d)?.id !== 'view')) continue; const p = job.world.point(x, y, job.sim), off = p && Math.max(Math.abs(p.u - u), w === null ? 0 : Math.abs(p.v - w)); if (p && off < miss) { miss = off; best = [x, y]; } } return miss < .08 ? best : null; }, [u, w ?? null]);
   const card = `[data-job=${job}]`, no = String(ALL.findIndex(j => j.job.id === job) + 1), sure = (ok, what) => { if (!ok) throw new Error(what); };
   let err = '', leaned = false, doubles = 0;
   try {
