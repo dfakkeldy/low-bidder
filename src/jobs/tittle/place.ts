@@ -54,13 +54,13 @@ class Channel implements Place<Tittle> {
     const u = (hit.x + HALF) / (HALF * 2); return u > -.08 && u < 1.08 && Math.abs(hit.z - NEW) < 9 ? { u: clamp(u, 0, .9999), v: clamp((hit.z - NEW) / DECK.width + .5, 0, 1) } : null;
   }
 
-  pick(s: Tittle, tall: boolean): [string, Shot] {
+  pick(s: Tittle, tall: boolean, calm: boolean): [string, Shot] {
     const k = s.task as Bars | Pour | null, wide = tall ? .62 : 1, cross = is<Cross>(s.task, 'cross'), lift = is<Lift>(s.task, 'lift');
     const wall = tall ? shot(-19, 2.3, NEW, 82, 12, 7.8, 5.4) : shot(-19, 2.3, NEW, 78, 12, 13, 5.4), over = tall ? shot(0, 3, NEW + .5, -62, 33, 20, 15) : shot(0, 3.2, NEW, 14, 36, 41, 11);
     switch (s.mode) {
-      case 'title': return ['title', shot(0, 3.4, 2, 32 + 7 * Math.sin(s.clock * .05), 9, 58 * wide, 17)];
+      case 'title': return ['title', shot(0, 3.4, 2, 32 + (calm ? 0 : 7 * Math.sin(s.clock * .05)), 9, 58 * wide, 17)];
       case 'desk': case 'letting': case 'lost': return ['desk', shot(-6, 3, 0, 44, 12, 64 * wide, 18)];
-      case 'end': return ['end', shot(0, 3, NEW, 28 + 26 * Math.sin(s.t * .06), 12, 60 * wide, 18)];
+      case 'end': return ['end', shot(0, 3, NEW, 28 + (calm ? 0 : 26 * Math.sin(s.t * .06)), 12, 60 * wide, 18)];
       case 'winter': return s.showing ? ['fault' + s.showing.id, FAULT[s.showing.id as DefectId]] : ['winter', shot(0, 3, NEW, 30, 11, 56 * wide, 16)];
     }
     if (cross) return cross.fell ? ['fell', shot(0, 2.4, 0, 28, 12, 50 * wide, 14)] : ['cross', shot(clamp(cross.x, -22, 22) * (tall ? 1 : .7), 4.6, 0, 22, 9, tall ? 25 : 42, 12)];

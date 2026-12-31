@@ -27,7 +27,7 @@ export interface Place<S extends Sim = Sim> {
   /** The ground, or the water over it. The camera stays above. */
   ground(x: number, z: number): number;
   /** Where to look from now. The camera glides when the name changes or the shot moves, and a new name undoes the player's own turning. */
-  pick(s: S, tall: boolean): [name: string, shot: Shot];
+  pick(s: S, tall: boolean, calm: boolean): [name: string, shot: Shot];
   draw(s: S, f: Frame): void;
   /** Light and weather, once the camera has moved. engine/land.ts has it ready made. */
   sky(time: number, day: number, at: T.Vector3, pixels: number): void;
@@ -95,7 +95,7 @@ export class World {
     const sp = this.spray; for (let i = 0; i < sp.life.length; i++) { const on = sp.life[i] > 0; if (on) { sp.life[i] -= dt; sp.v[i].y -= 9.8 * dt; sp.p[i].addScaledVector(sp.v[i], dt); } sp.mesh.put(i, sp.p[i].toArray() as XYZ, on ? .16 * clamp(sp.life[i], 0, 1) : .0001); } sp.mesh.done(); sp.mesh.mesh.visible = sp.life.some(l => l > 0);
 
     // ---------------------------------------------------------------- camera
-    const [name, goal] = place.pick(s, tall), jump = this.key === '', V = this.view;
+    const [name, goal] = place.pick(s, tall, this.calm), jump = this.key === '', V = this.view;
     if (name !== this.key) { this.key = name; this.turn = { yaw: 0, pitch: 0, zoom: 1 }; }      // A new job gets its own view back.
     const rate = jump ? 1 : slide(this.calm ? 9 : 2.1); if (goal.yaw - V.yaw > 200) V.yaw += 360; for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h'] as const) V[q] += (goal[q] - V[q]) * rate;
     const clearW = Math.max(120, box.w - box.left - box.right), clearH = Math.max(120, box.h - box.top - box.bottom), tan = Math.tan(this.cam.fov * D / 2);

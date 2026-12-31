@@ -1,16 +1,17 @@
-// Plays the built game in real time with real controls: node --experimental-strip-types test/play.mjs [mouse] [touch] [keys] [--job=tittle]
-// With no kind named it does all three, and with no job named, every job on the board. How to play each one is in test/jobs.
+// Plays the built game in real time with real controls: node --experimental-strip-types test/play.mjs [mouse] [touch] [sideways] [keys] [--job=tittle]
+// With no kind named it does all four, and with no job named, every job on the board. How to play each one is in test/jobs.
+// Touch is a phone held upright. Sideways is a small one on its side.
 // Every press goes through the browser the way a person's would. Nothing is called from inside the game.
 import { mkdirSync } from 'node:fs';
 import { open } from '../tools/browser.mjs';
 import { ALL } from './drive.mjs';
-const args = process.argv.slice(2), only = args.filter(a => a.startsWith('--job=')).map(a => a.slice(6)), named = args.filter(a => !a.startsWith('--')), kinds = named.length ? named : ['mouse', 'touch', 'keys'], wait = ms => new Promise(r => setTimeout(r, ms));
+const args = process.argv.slice(2), only = args.filter(a => a.startsWith('--job=')).map(a => a.slice(6)), named = args.filter(a => !a.startsWith('--')), kinds = named.length ? named : ['mouse', 'touch', 'sideways', 'keys'], wait = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync('test-results/play', { recursive: true });
 const LIMIT = 300_000;
 let bad = 0;
-for (const { job: { id: job }, how } of ALL.filter(j => !only.length || only.includes(j.job.id))) {      // One job at a time, so a slow machine is never asked for more than three windows.
+for (const { job: { id: job }, how } of ALL.filter(j => !only.length || only.includes(j.job.id))) {      // One job at a time, so a slow machine is never asked for more than four windows.
 const results = await Promise.all(kinds.map(async kind => {
-  const phone = kind === 'touch', { browser, page, problems } = await open({ width: phone ? 360 : 1100, height: phone ? 740 : 720, touch: phone, query: 'mute&seed=7&job=' + job });
+  const side = kind === 'sideways', phone = side || kind === 'touch', { browser, page, problems } = await open({ width: side ? 640 : phone ? 360 : 1100, height: side ? 360 : phone ? 740 : 720, touch: phone, query: 'mute&seed=7&job=' + job });
   const cdp = await page.context().newCDPSession(page), started = Date.now(), hands = {};
   const finger = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
   const middle = async sel => { const b = await page.locator(sel).first().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; };
@@ -45,6 +46,8 @@ const results = await Promise.all(kinds.map(async kind => {
         } else if (down) await hold(''); }
       if (s.mode === 'end') break;
       if (s.mode === 'desk' && s.t > .4) { await page.fill('#margin', String(Math.max(0, s.bid.margin - 2))); await press('[data-send]'); await wait(200); continue; }      // Lost it. Shave the margin and go again.
+      // The way to the paperwork stays in reach whatever else is on the screen.
+      if (['choice', 'card', 'task', 'beat', 'winter'].includes(s.mode)) { const over = await page.evaluate(() => { const b = document.querySelector('[data-tool=papers]'), r = b?.getBoundingClientRect(), e = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b ? 'nothing: it is missing' : b.contains(e) ? '' : e?.className || e?.id || 'something'; }); if (over) throw new Error('the paperwork button is under ' + over + ' at ' + at); }
       if (Date.now() - since > 60_000) throw new Error('stuck at ' + at);
       if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { await press('.sheet .btn'); await wait(120); } }
       else if (s.mode === 'beat') {

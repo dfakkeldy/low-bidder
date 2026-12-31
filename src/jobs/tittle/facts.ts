@@ -47,7 +47,7 @@ export const PERMIT_NAME = 'Nova Scotia over-weight move conditions, procedure P
 export const STORY: Real[] = [
   { text: 'Tittle Bridge was a steel truss, built in 1950. It was the only road to Durrell’s Island, near Canso, where about 30 people live.', from: 'Global News, 9 July 2020', url: 'https://globalnews.ca/news/7155542/nova-scotias-investigating-collapse-tittle-bridge/' },
   { text: 'It was due to be replaced in the summer of 2020. The plan was to build the new bridge first and then take the old one down.', from: 'Global News, 9 July 2020', url: 'https://globalnews.ca/news/7155542/nova-scotias-investigating-collapse-tittle-bridge/' },
-  { text: 'On 7 July 2020, as the work was starting, a crane was driven over the old bridge on a flatbed truck. The bridge fell. The driver was taken to hospital for observation and later released.', from: 'OHS Canada, 9 June 2022', url: 'https://www.ohscanada.com/no-ohs-act-fines-issued-after-collapse-of-tittle-bridge/' },
+  { text: 'On 7 July 2020 a crane was driven over the old bridge on a flatbed truck. The bridge fell. The driver was taken to hospital for observation and later released.', from: 'OHS Canada, 9 June 2022', url: 'https://www.ohscanada.com/no-ohs-act-fines-issued-after-collapse-of-tittle-bridge/' },
   { text: 'The driver escaped with minor injuries.', from: 'CBC News, 15 July 2020', url: 'https://www.cbc.ca/news/canada/nova-scotia/durells-island-nova-scotia-bridge-collapse-canso-transportation-department-1.5650241' },
   { text: 'The truck, flatbed and crane weighed just over 61,000 kg. The contractor said loads of up to about 40,000 kg had been taken across before that.', from: 'OHS Canada, 9 June 2022', url: 'https://www.ohscanada.com/no-ohs-act-fines-issued-after-collapse-of-tittle-bridge/' },
   { text: 'The most the bridge was permitted to carry was 41,500 kg.', from: 'CBC News, 8 July 2020', url: 'https://www.cbc.ca/news/canada/nova-scotia/bridge-collapse-guysborough-county-worker-1.5641319' },
@@ -60,6 +60,7 @@ export const MADE_UP = [
   'You, your crew, the Engineer, the inspector and the other bidders are invented.',
   'Every price, every length of time and every chance of being caught is invented. The total is set near $1,465,796, the province’s May 2020 award for a bridge replacement in Guysborough County. It fits this bridge by date and place, but the record doesn’t name it.',
   'How the new bridge gets built here is a teaching version. We don’t know how the real one was built, or whether it has a concrete deck.',
+  'Where your yard is, which way the crane had to go and who supplied the steel are invented too.',
   'The rules are quoted from today’s provincial manual, the January 2026 edition. The real job was in 2020.',
   'The old bridge’s sheet is invented, though what it says is real. We don’t know whether the real contractor was given the weight limit.',
   'What happens when you’re caught is invented. So is the day each fault shows. Rust does take years, so here it waits until the warranty is over.',

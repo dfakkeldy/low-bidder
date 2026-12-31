@@ -13,6 +13,7 @@ let job: Job = JOBS.find(j => j.id === query.get('job')) ?? JOBS[0], sim: Sim = 
 const now = { get job() { return job; }, get sim() { return sim; } }, sound = new Sound();
 sound.muted = store.get('muted') === '1' || query.has('mute');
 
+document.getElementById('wait')?.remove();
 let world: World;
 try { world = new World(canvas); world.load(job, sim); } catch (e) {
   stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>';
