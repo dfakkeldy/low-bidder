@@ -98,6 +98,6 @@ table.acct { width: 100%; border-collapse: collapse; margin-top: 8px; font-varia
 /* A phone on its side. This has to undo everything the narrow-screen block above does to a card, or the card covers the top bar. */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .sheet, .sheet.long, .sheet.desk, .sheet.pick, .sheet.board { top: 8px; bottom: 8px; left: auto; right: calc(14px + var(--sr)); transform: none; max-height: none; width: min(400px, 46vw); border-radius: 14px; } .marks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .marks div { padding: 9px 6px; } .marks b { font-size: clamp(13px, 2.3vw, 17px); } .marks svg { width: 54px; } #bar { right: calc(min(400px, 46vw) + 24px + var(--sr)); } .task { padding: 8px 12px 10px; } .task .keys .btn { min-height: 50px; } #title h1 { font-size: 58px; }
   .sheet.pair, .sheet.two, .sheet.three { width: calc(100% - 80px - var(--sl) - var(--sr)); } #bar:has(~ .pair, ~ .two, ~ .three) { right: auto; } #bar:has(~ .pair, ~ .two, ~ .three) > div { display: none; } }
-@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .opt, .tender { transition: none; } }
 #wait, #nojs { position: fixed; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; padding: 24px; font: 700 20px/1.3 Head, sans-serif; }
 #broken { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; padding: 24px; background: var(--paper); } #broken b { font: 800 26px/1.2 Head; }

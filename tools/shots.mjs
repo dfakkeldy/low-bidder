@@ -11,7 +11,9 @@ const { browser, page, problems } = await open({ width, height, touch: width < 7
 let n = 0; const seen = new Set();
 const snap = async name => { n++; if (!want || want.some(w => name.includes(w))) await page.screenshot({ path: `${out}/${String(n).padStart(2, '0')}-${name.replace(/[^a-z0-9-]/gi, '_')}.png` }); };
 await page.evaluate(() => job.advance(2)); await snap('title');
-await page.click('#title .btn'); await page.evaluate(() => job.advance(.3)); await snap('levels'); await page.click(`[data-l=${level}]`); await page.evaluate(() => job.advance(3)); await snap('desk');
+/** Turn a page. A click just after one comes up is taken for the rest of a double click. */
+const turn = async (sel, name) => { await page.waitForTimeout(300); await page.click(sel); await page.waitForTimeout(100); await page.evaluate(() => job.advance(.3)); await snap(name); };
+await turn('#title .btn', 'board'); await turn(`[data-job=${id}]`, 'levels'); await page.waitForTimeout(300); await page.click(`[data-l=${level}]`); await page.evaluate(() => job.advance(3)); await snap('desk');
 await page.click('[data-papers]'); for (const tab of await page.$$eval('[data-tab]', all => all.map(b => b.dataset.tab))) { await page.click(`[data-tab=${tab}]`); await snap('paper-' + tab); } await page.click('.shut');
 const rows = await page.$$eval('[data-seg]', all => all.map(b => b.dataset.seg)); for (const row of rows) if (row !== 'spare') await page.click(`[data-seg=${row}] [data-v="${own[row] ?? how.bid[row]}"]`);
 for (let m = 7, won = false; !won; m -= 1.5) {      // Shave the margin until the job is won.
@@ -34,4 +36,5 @@ for (let i = 0; i < 1200; i++) {
     else if (s.mode === 'card' || s.mode === 'winter') await page.click('.sheet .btn');
   }
 }
+await turn('[data-board]', 'board-after'); await turn(`[data-job=${id}]`, 'levels-after');
 console.log(problems.length ? problems : 'no errors, nothing fetched'); await browser.close();

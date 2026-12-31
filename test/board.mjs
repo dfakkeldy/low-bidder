@@ -1,0 +1,68 @@
+// Looks over the job board in the built game: node --experimental-strip-types test/board.mjs [folder for the pictures]
+// 1, 2, 4 and 6 cards at five sizes, the way there and back by mouse and keyboard, a drive to another site, and a browser that won't keep anything.
+// The first job is real. The others are the same site under made-up names, put up by this test, so they are never in the game.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { JOBS } from '../src/board.ts';
+import { KEY } from '../src/engine/results.ts';
+import { BOARD, START } from '../src/engine/words.ts';
+import { open } from '../tools/browser.mjs';
+const out = process.argv[2] ?? 'test-results/board', wait = ms => new Promise(r => setTimeout(r, ms)), first = JOBS[0].id, W = JOBS[0].words; mkdirSync(out, { recursive: true });
+const PRETEND = [
+  { id: 'pretend-2', name: 'Long Brook', trap: 'The pretend trap', place: 'Long Brook, near Nowhere, Nova Scotia', pitch: 'One big pipe under a small road.' },
+  { id: 'pretend-3', name: 'The Old Post Road Overpass at Upper Pretend Corner', trap: 'The clearance that nobody measured twice', place: 'The Old Post Road Overpass at Upper Pretend Corner, Nova Scotia', pitch: 'New girders over four lanes of traffic, at night, with the road open again by six every morning.' },
+  { id: 'pretend-4', name: 'Pretend Harbour Bridge', trap: 'Another pretend trap', place: 'Somewhere else, Nova Scotia', pitch: 'Swap two spans over a muddy river before school starts.' },
+  { id: 'pretend-5', name: 'Pretend River', trap: 'Trap five', place: 'Pretend River, Nova Scotia', pitch: 'Patch the approach slab and leave a lane open the whole time.' },
+  { id: 'pretend-6', name: 'Pretend Trail', trap: 'Trap six', place: 'Pretend Trail, Nova Scotia', pitch: 'A footbridge. It only has to carry people.' }];
+const SOME = { [first + '/foreman']: { stars: [2, 3, 3], profit: 80000 }, [first + '/apprentice']: { stars: [2, 3, 3], profit: 112300 }, 'pretend-3/low': { stars: [0, 1, 2], profit: -1214300 }, 'pretend-4/foreman': { stars: [1, 2, 2], profit: 12000 } };
+/** Put up n jobs, the real ones first. */
+const put = (page, n) => page.evaluate(([more, n]) => { const J = job.jobs, real = J.filter(j => !j.id.startsWith('pretend-')); J.splice(0, J.length, ...real.slice(0, n), ...more.slice(0, Math.max(0, n - real.length)).map(({ id, ...words }) => ({ ...real[0], id, words: { ...real[0].words, ...words } }))); }, [PRETEND, n]);
+const store = (page, best) => page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ v: 1, best })]);
+const on = page => page.evaluate(() => { const a = document.activeElement; return a?.dataset.job ?? a?.dataset.l ?? (a?.matches('#title .btn') ? 'play' : Object.keys(a?.dataset ?? {})[0] ?? a?.tagName); });
+/** Play the job on the desk to its last page with idle hands and the first answer to everything. */
+const finish = page => page.evaluate(() => { const s = job.sim; s.submit({ ...s.bid }); for (const b of s.bids) if (b.who) b.amount += 400_000; for (let i = 0; s.mode !== 'end' && i < 200_000; i++) { if (s.mode === 'choice') s.choose(s.options[0].id); else if (/letting|card|winter|beat/.test(s.mode)) s.go(); s.step(1 / 30); } return s.mode; });
+let n = 0; const ok = name => { n++; console.log('ok  ' + name); };
+
+{ // ---------------------------------------------------------------- how it looks
+  const { browser, page, problems } = await open({ query: 'mute&seed=7' });
+  for (const [w, h] of [[390, 844], [360, 640], [844, 390], [640, 360], [768, 1024], [1280, 800]]) for (const many of [1, 2, 4, 6]) {
+    await page.setViewportSize({ width: w, height: h }); await put(page, many); await store(page, many === 1 ? {} : SOME); const at = `${many} at ${w}x${h}`;
+    const shot = name => page.screenshot({ path: `${out}/${name}-${w}x${h}.png` });
+    for (const [name, go] of [['board-' + many, () => job.hud.to('board')], ...many === 4 ? [['levels', () => job.hud.to('levels')], ['clear', () => { job.hud.to('board'); document.querySelector('[data-clear]').click(); }]] : []]) {
+      await page.evaluate(go); await wait(200); await shot(name);
+      const wrong = await page.evaluate(() => {
+        const bad = [], sheet = document.querySelector('.sheet'), inside = sheet.querySelector('.in'), S = sheet.getBoundingClientRect(), hits = b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return b.contains(e); };
+        if (S.left < 0 || S.right > innerWidth || S.top < 0 || S.bottom > innerHeight) bad.push('the sheet runs off the screen'); if (inside.scrollWidth > inside.clientWidth) bad.push('it scrolls sideways');
+        if (!hits(document.querySelector('[data-tool=sound]'))) bad.push('the sound button is covered'); if (sheet.scrollTop) bad.push('the sheet itself has scrolled');
+        for (const b of sheet.querySelectorAll('button')) { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); if (!hits(b)) bad.push('cannot reach ' + b.textContent); if (r.height < 44) bad.push(`${b.textContent} is only ${r.height} high`); if (b.scrollWidth > b.clientWidth) bad.push('words run out of ' + b.textContent); for (const x of b.querySelectorAll('b, small, .at, .pitch, .made, svg')) { const q = x.getBoundingClientRect(); if (q.right > r.right || q.left < r.left) bad.push(`"${x.textContent}" runs out of its card`); } }
+        return bad;
+      }); assert.deepEqual(wrong, [], `${name}, ${at}`);
+    }
+  }
+  assert.deepEqual(problems, []); await browser.close(); ok('1, 2, 4 and 6 cards fit at six sizes, with every button in reach');
+}
+{ // ---------------------------------------------------------------- by keyboard, to another site and back
+  const { browser, page, problems } = await open({ query: 'mute&seed=7', reduced: true }); await put(page, 4);
+  assert.equal(await on(page), 'BODY', 'nothing grabs the keyboard before anybody has touched it'); await page.keyboard.press('Tab'); while (await on(page) !== 'play') await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await wait(100);
+  assert.equal(await on(page), first); assert.equal(await page.textContent('#say'), BOARD.title); assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  await page.evaluate(() => { const w = job.world, load = w.load.bind(w); let frames = 0; const count = () => { if (document.querySelector('.road')) frames++; requestAnimationFrame(count); }; count(); w.load = (...a) => { window.drove = { line: document.querySelector('.road')?.textContent, frames, board: !!document.querySelector('.board') }; load(...a); }; });
+  await page.keyboard.press('3'); await page.waitForSelector('[data-l]'); const drove = await page.evaluate(() => window.drove); assert.equal(drove.line, BOARD.driving); assert.ok(drove.frames >= 1, 'the line was never painted'); assert.equal(await page.evaluate(() => job.id), 'pretend-3'); assert.equal(await on(page), 'apprentice'); assert.match(await page.textContent('#say'), /Old Post Road.*How hard/);
+  await page.keyboard.press('Escape'); assert.equal(await on(page), 'pretend-3', 'back on the board, on the card just left'); await page.keyboard.press('Escape'); assert.equal(await on(page), 'play'); assert.equal(await page.textContent('#title .btn'), START.play); await page.keyboard.press('Escape'); assert.equal(await page.locator('#title').count(), 1);
+  await page.keyboard.press('Enter'); await page.evaluate(() => { window.drove = null; }); await page.keyboard.press('3'); await wait(100); assert.equal(await page.evaluate(() => window.drove), null, 'already there, so nothing to build again'); assert.equal(await on(page), 'apprentice');
+  await page.keyboard.press('9'); await page.keyboard.press('Escape'); await page.keyboard.press('9'); assert.equal(await on(page), 'pretend-3', 'a number with no card does nothing'); assert.deepEqual(problems, []); await browser.close(); ok('the board works from the keyboard, and the drive to another site says so first');
+}
+/** A whole job by mouse: finish it, see it on the board, go again, and clear it. */
+async function round(name, kept, blocked) {
+  const { browser, context, page, problems } = await open({ query: 'mute&seed=7' }); if (blocked) { await context.addInitScript(blocked); await page.reload(); await page.waitForFunction(() => document.body.classList.contains('ready')); }
+  await put(page, 2); const card = `[data-job=${first}]`, click = async sel => { await wait(300); await page.click(sel); await wait(60); }, notice = () => page.textContent(card);
+  await click('#title .btn'); assert.ok((await notice()).includes(BOARD.fresh)); assert.ok(!(await notice()).includes(W.trap)); assert.equal(await page.locator('[data-clear]').count(), 0); assert.ok((await page.textContent('.foot')).includes(kept === 'blocked' ? BOARD.loose : BOARD.kept));
+  await wait(300); await page.dblclick(card); await wait(100); assert.equal(await page.evaluate(() => job.sim.mode), 'title', 'a double click on a card must not pick a difficulty too'); await click('[data-l=low]'); assert.equal(await finish(page), 'end'); await page.waitForSelector('[data-again]');
+  assert.equal(await page.locator('.marks .away').count(), 3); await click('[data-again]'); assert.equal(await page.evaluate(() => job.id + job.sim.mode), first + 'title'); assert.equal(await on(page), 'low', 'on the difficulty just played'); assert.equal(await page.locator('[data-l=low] .score').count(), 1); assert.equal(await page.locator('.opt .score').count(), 1);
+  await click('[data-back]'); const t = await notice(); assert.ok(t.includes(W.trap) && /(Profit|Loss) \$[\d,]+ on Low bidder/.test(t) && /[0-3] of 3/.test(t), t); assert.ok((await page.textContent('.foot')).includes(kept ? kept === 'yes' ? BOARD.kept : BOARD.loose : ''));
+  await click('[data-clear]'); assert.equal(await on(page), 'keep'); await page.keyboard.press('Escape'); assert.equal(await on(page), 'clear'); assert.ok((await notice()).includes(W.trap)); await click('[data-clear]'); await click('[data-wipe]'); assert.ok((await notice()).includes(BOARD.fresh)); assert.equal(await page.textContent('#say'), BOARD.cleared); assert.equal(await on(page), first);
+  assert.deepEqual(problems, []); await browser.close(); ok(name);
+}
+await round('a result goes on the board, and comes off when asked', 'yes');
+await round('with storage blocked, the game plays the same and the board says so', 'blocked', () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } }));
+await round('with storage full, this visit still counts', 'full', () => { Storage.prototype.setItem = () => { throw new DOMException('no', 'QuotaExceededError'); }; });
+console.log(`${n} checks passed. Pictures in ${out}`);
