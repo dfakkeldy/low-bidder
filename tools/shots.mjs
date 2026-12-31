@@ -26,7 +26,7 @@ for (let i = 0; i < 1200; i++) {
     const { sim: s, words } = job, act = s.task ? (0, eval)('(' + hand + ')')(s, hands) : undefined;
     for (let t = 0; t < (s.task?.tap ? .12 : .5); t += 1/30) job.tick(1/30, act);
     const k = s.task;
-    return { ...plain(s), name: [s.mode, s.choice ?? s.beat?.what ?? s.card ?? '', k?.kind ?? '', s.showing?.id ?? ''].filter(Boolean).join('-'), prog: k ? Math.max(words.live(s, k).f, k.n > 0 && k.y < 4 ? 1 : 0) : 0, draws: job.world.draws, tri: job.world.triangles };
+    return { ...plain(s), name: [s.mode, s.choice ?? s.beat?.what ?? s.card ?? '', k?.kind ?? '', k?.where ?? '', s.showing?.id ?? ''].filter(Boolean).join('-'), prog: k ? Math.max(words.live(s, k).f, k.n > 0 && k.y < 4 ? 1 : 0) : 0, draws: job.world.draws, tri: job.world.triangles };
   }, [how.hand.toString(), who === 'rushed' ? .5 : 1]);
   const ready = s.mode === 'task' ? s.prog > .4 || s.t > 6 : s.mode === 'beat' ? s.t > .9 : s.t > 1.4;
   if (ready && !seen.has(s.name)) { seen.add(s.name); await snap(s.name); if (!want) console.log(s.name, s.draws + ' draws', Math.round(s.tri / 1000) + 'k'); }
