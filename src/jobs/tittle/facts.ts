@@ -1,7 +1,8 @@
 // Real rules, quoted word for word, with where to find each one. docs/FACTS.md has the links.
 // tools/quotes.mjs checks every quote against the published documents.
+import type { Clause, Facts, Real } from '../../engine/job.ts';
+import { SPEC } from '../../engine/paper.ts';
 
-export interface Clause { ref: string; about: string; quote: string; source: 'spec' | 'permit' }
 export const CLAUSES = {
   award: { ref: 'Div 1, Sec 2A, 16.0', about: 'Who wins', source: 'spec', quote: 'Budget considerations aside, the Department will award the Contract to the lowest priced, compliant bid submitted by a responsible bidder deemed the lowest competent bid.' },
   firstclass: { ref: 'Div 1, Sec 3, 27.0', about: 'Inspectors', source: 'spec', quote: 'Inspectors shall have full authority to reject defective materials or quality of work, and to suspend the carrying out of any work that is being improperly done, subject to the final decision of the Engineer.' },
@@ -40,10 +41,8 @@ export const CLAUSES = {
 export type ClauseId = keyof typeof CLAUSES;
 export const SPEC_ORDER: ClauseId[] = ['winter', 'notice', 'bars', 'chairs', 'cover', 'lifts', 'vibrate', 'honeycomb', 'cure', 'cold1', 'cold2', 'cold3', 'footing', 'backfill', 'layers', 'armour', 'levels', 'firstclass', 'missed', 'warranty', 'longer', 'risk', 'award'];
 export const PERMIT_ORDER: ClauseId[] = ['p302', 'p303', 'p307', 'p308', 'p310', 'p312', 'p313', 'p314', 'p318', 'p319'];
-export const SPEC_NAME = 'Nova Scotia Public Works, Standard Specification, January 2026 edition';
 export const PERMIT_NAME = 'Nova Scotia over-weight move conditions, procedure PR5049, dated 09-10-01';
 
-export interface Real { text: string; from: string; url: string }
 /** The real story, told plainly. Each line has its own source. */
 export const STORY: Real[] = [
   { text: 'Tittle Bridge was a steel truss, built in 1950. It was the only road to Durrell’s Island, near Canso, where about 30 people live.', from: 'Global News, 9 July 2020', url: 'https://globalnews.ca/news/7155542/nova-scotias-investigating-collapse-tittle-bridge/' },
@@ -68,3 +67,5 @@ export const MADE_UP = [
   'Written approval always means a heated housing here, and late charges stop while you’re shut down for the winter. In life the Engineer and the province decide, and the manual promises neither.',
   'Your crane’s parts have invented weights that add up to the real total.',
 ];
+export const facts: Facts = { clauses: CLAUSES, sources: { spec: SPEC, permit: { name: PERMIT_NAME, read: 'Read the permit condition' } }, story: STORY, madeUp: MADE_UP,
+  credit: 'The shoreline and roads are drawn from OpenStreetMap, © OpenStreetMap contributors. This isn’t engineering advice.' };

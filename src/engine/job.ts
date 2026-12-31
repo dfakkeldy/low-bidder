@@ -15,15 +15,17 @@ export interface Facts {
   credit: string;                                  // Who drew the map, and that this isn't engineering advice.
 }
 
-export type Who = 'foreman' | 'engineer' | 'province' | string;
-export interface Card { title: string; text: string; who?: Who; spec?: string; stamp?: [text: string, bad: boolean] }
+/** Who is speaking: foreman, engineer or province. Anybody else is shown as written. A card whose id ends in ! is stamped Rejected, unless it says otherwise. */
+export interface Card { title: string; text: string; who?: string; spec?: string; stamp?: [text: string, bad: boolean] }
 export interface Choice extends Card { warn?: string; options: Record<string, [title: string, note: string]> }
 export interface Paper { id: string; tab: string; title: string }
-/** A button for a hands-on job. hold, left, right, up and down are held; tap fires once and carries its id. */
+/** A button for a hands-on job. hold, left, right, up and down are held; tap fires once and carries its id. say is what a screen reader says.
+ *  On a keyboard: Space holds, the arrows steer, 1 to 9 press the tap buttons in order. With no hold button, Space taps with no id. */
 export interface Key { act: 'hold' | 'left' | 'right' | 'up' | 'down' | 'tap'; label: string; id?: string; say?: string; side?: boolean }
 export interface TaskWords { title: string; how: string; keys: Key[]; meter: boolean }
 export interface TaskLive { text: string; f: number; poor: boolean }
-export interface Mark { title: string; big: string; small: string; stars: number }
+/** A heading on the last page and two short lines under it. The stars come from the result. */
+export interface Mark { title: string; lines: [string, string] }
 
 /** Nearly every word a player sees on this job. */
 export interface Words<S extends Sim = Sim> {
@@ -32,7 +34,7 @@ export interface Words<S extends Sim = Sim> {
   place: string;                                   // "Tittle Bridge, near Canso, Nova Scotia".
   pitch: string;                                   // One line on the job board. It never gives the trap away.
   desk: { work: string; rows: Record<string, { title: string; options: Record<string, [label: string, note?: string]>; two?: boolean }> };
-  lost: string;                                    // Under "You lost it by".
+  lost: string;                                    // After "You lost it by".
   papers: Paper[]; paper(s: S, id: string): string;                    // The body of a page, as HTML.
   strip(s: S): { shut: boolean; cell?: [label: string, value: string] };  // The calendar leaf, and a countdown if there is one.
   choice(s: S, id: string): Choice; card(s: S, id: string): Card;
@@ -42,8 +44,8 @@ export interface Words<S extends Sim = Sim> {
   shows: Record<string, { title: string; text: string; cause: string }>;
   billed(s: S, d: Defect): string;
   ending(s: S, id: string): { title: string; text: string };
-  marks(s: S): [Mark, Mark, Mark];
-  diary(s: S, e: Entry): string;
+  marks(s: S): [bridge: Mark, third: Mark];        // The engine does the books.
+  diary(s: S, e: Entry): string;                   // Nothing leaves the line out.
 }
 
 export interface Job<S extends Sim = Sim> {

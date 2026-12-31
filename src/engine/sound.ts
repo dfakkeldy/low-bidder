@@ -1,6 +1,8 @@
-import { clamp, type EventName, type Sim } from './sim.ts';
+import { weather } from './art.ts';
 
-// Every sound is made here, in code. Nothing is loaded.
+// Every sound is made here, in code. Nothing is loaded. A job says one of the names in event() and hears it. Names nobody knows are silent.
+/** What is running on site now. A place sets it each frame. motor: how loud the machines are, about .05. pitch: their note in hertz. buzz: the vibrator. */
+export const hum = { motor: 0, pitch: 44, buzz: false };
 export class Sound {
   private ctx: AudioContext | null = null; private out!: GainNode; private hiss!: AudioBuffer;
   private sea!: GainNode; private wind!: GainNode; private motor!: { o: OscillatorNode; g: GainNode }; private buzz!: { o: OscillatorNode; g: GainNode };
@@ -20,7 +22,7 @@ export class Sound {
   mute(on: boolean) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : .8, this.ctx.currentTime, .03); }
   /** Nobody wants a game humming in a tab they can't see. */
   rest(on: boolean) { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
-  event(name: EventName, data = 0) {
+  event(name: string, data = 0) {
     if (!this.ctx || this.muted) return;
     switch (name) {
       case 'pick': this.tone(520, 0, .06, .09, 'triangle'); break;
@@ -39,13 +41,12 @@ export class Sound {
       case 'day': this.tone(1200, 0, .02, .018, 'square'); break;
     }
   }
-  frame(s: Sim, dt: number, reading = false) {
+  frame(s: { clock: number }, dt: number, reading = false) {
     if (!this.ctx || this.muted) return;
-    const now = this.ctx.currentTime, k = s.task, swell = .5 + .5 * Math.sin(s.clock * .7), busy = /^(dig|clean|layers|dump|full|shortrock|causeway|salvage|island|truss|uncauseway|barge)$/.test(s.beat?.what ?? '');
-    this.sea.gain.setTargetAtTime(.03 + .03 * swell + .1 * (s.site.storm > 0 ? 1 : 0), now, .3); this.wind.gain.setTargetAtTime(s.site.storm > 0 ? .2 + .1 * swell : .006 + .02 * s.site.snow, now, .5);
-    const drive = reading ? 0 : k?.kind === 'cross' && !k.fell ? .05 + .02 * Math.abs(k.v) : busy ? .055 : k?.kind === 'lift' ? .04 : 0; this.motor.g.gain.setTargetAtTime(drive, now, .12); this.motor.o.frequency.setTargetAtTime(k?.kind === 'cross' ? 40 + k.v * 5 : 44 + 6 * Math.sin(s.clock * 2), now, .15);
-    this.buzz.g.gain.setTargetAtTime(!reading && k?.kind === 'pour' && k.on ? .035 : 0, now, .04);
-    this.gull -= dt; if (this.gull < 0 && s.site.storm === 0 && !s.site.snow) { this.gull = 7 + (s.clock * 13 % 11); for (let i = 0; i < 3; i++) this.tone(1350, i * .24, .2, .018, 'sawtooth', 860); }
-    void clamp;
+    const now = this.ctx.currentTime, swell = .5 + .5 * Math.sin(s.clock * .7), storm = weather.storm.value, snow = weather.snow.value;
+    this.sea.gain.setTargetAtTime(.03 + .03 * swell + .1 * storm, now, .3); this.wind.gain.setTargetAtTime((.2 + .1 * swell) * storm + (.006 + .02 * snow) * (1 - storm), now, .5);
+    this.motor.g.gain.setTargetAtTime(reading ? 0 : hum.motor, now, .12); this.motor.o.frequency.setTargetAtTime(hum.pitch, now, .15);
+    this.buzz.g.gain.setTargetAtTime(!reading && hum.buzz ? .035 : 0, now, .04);
+    this.gull -= dt; if (this.gull < 0 && storm < .01 && !snow) { this.gull = 7 + (s.clock * 13 % 11); for (let i = 0; i < 3; i++) this.tone(1350, i * .24, .2, .018, 'sawtooth', 860); }
   }
 }

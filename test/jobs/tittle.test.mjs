@@ -1,7 +1,10 @@
-// The rules, checked without a picture: real numbers stay real, gates hold, every ending can happen, nobody gets stuck.
+// The rules of Tittle Bridge, checked without a picture: real numbers stay real, gates hold, every ending can happen, nobody gets stuck.
 import assert from 'node:assert/strict';
-import { BRIDGE, COVERS, Cross, LATE, PATIENCE, WARRANTY, DAILY, LEVELS, LIMIT, LOADS, NOV15, Pour, RIG_ALL, SPRING, Sim, STILL, WORK, bidOf, closed, coverFor, dateOf, dayOf, normalLow, random } from '../src/sim.ts';
-import { CAREFUL, RUSHED, input, play, turn } from './drive.mjs';
+import { BRIDGE, COVERS, Cross, LATE, PATIENCE, WARRANTY, DAILY, LEVELS, LIMIT, LOADS, NOV15, RIG_ALL, SPRING, STILL, Tittle, WORK, bidOf, closed, coverFor, dateOf, dayOf, deckPour, normalLow, random, wallPour } from '../../src/jobs/tittle/sim.ts';
+import { PERMIT_ORDER, SPEC_ORDER, CLAUSES } from '../../src/jobs/tittle/facts.ts';
+import * as W from '../../src/jobs/tittle/words.ts';
+import { ALL as JOBS, play as playAny } from '../drive.mjs';
+const T = JOBS.find(j => j.job.id === 'tittle'), { careful: CAREFUL, rushed: RUSHED } = T.how, play = o => playAny(T, o);
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 
@@ -21,13 +24,13 @@ test('the old bridge always falls under the whole rig and never under a legal lo
   }
 });
 test('concrete is only sound where somebody works it', () => {
-  for (const where of ['abutment', 'deck']) {
-    const idle = new Pour(where); while (!idle.done) idle.step(1/30, STILL); assert.equal(idle.holes, 1);
-    const s = { task: new Pour(where) }; while (!s.task.done) s.task.step(1/30, input(s, 1)); assert.ok(s.task.holes <= .1, where + ' ' + s.task.holes);
+  for (const [where, make] of [['abutment', wallPour], ['deck', deckPour]]) {
+    const idle = make(); while (!idle.done) idle.step(1/30, STILL); assert.equal(idle.holes, 1);
+    const s = { task: make() }; while (!s.task.done) s.task.step(1/30, T.how.hand(s, 1)); assert.ok(s.task.holes <= .1, where + ' ' + s.task.holes);
   }
 });
 
-const all = new Set(), endings = {}, choices = {}; export const cards = new Set(), beats = new Set();
+const all = new Set(), endings = {}, choices = {}; const cards = new Set(), beats = new Set();
 const note = s => { for (const d of s.diary) beats.add(d.what); };
 const books = s => { const sum = s.diary.reduce((n, e) => n + e.cost + e.days * DAILY, 0); assert.ok(Math.abs(sum - s.spent) < 5, `the diary adds to ${sum}, the books say ${s.spent}`); };
 const watch = (s, at) => { all.add(at); if (s.mode === 'card') cards.add(s.card); if (s.mode === 'choice') for (const o of s.options) (choices[s.choice] ??= new Set()).add(o.id); };
@@ -94,7 +97,7 @@ test('cutting corners never beats careful work on Apprentice', () => {
   assert.ok(sum / 60 > 40_000);
 });
 test('the letting: lean bids win, fat ones lose, and a tie is a loss', () => {
-  const wins = (level, bid) => { let w = 0; for (let i = 0; i < 200; i++) { const s = new Sim(); s.begin(level, i); s.submit(bid); assert.equal(s.bids.length, 5); assert.equal(s.price, bidOf(bid)); assert.equal(s.won, s.price < Math.min(...s.bids.filter(b => b.who).map(b => b.amount))); w += s.won; } return w / 200; };
+  const wins = (level, bid) => { let w = 0; for (let i = 0; i < 200; i++) { const s = new Tittle(); s.begin(level, i); s.submit(bid); assert.equal(s.bids.length, 5); assert.equal(s.price, bidOf(bid)); assert.equal(s.won, s.price < Math.min(...s.bids.filter(b => b.who).map(b => b.amount))); w += s.won; } return w / 200; };
   for (const level of Object.keys(LEVELS)) { assert.ok(wins(level, { way: 'strip', cold: 1, spare: 0, margin: 3 }) > .9, level); assert.ok(wins(level, { way: 'barge', cold: 2, spare: 2, margin: 15 }) < .05, level); }
 });
 test('losing leads back to the desk', () => {
@@ -120,7 +123,7 @@ test('every consequence is charged', () => {
     const a = play({ level: 'foreman', seed, player: { crane: 'drive' } }).s, over = Math.max(0, Math.floor(a.certificate) - a.due); assert.equal(a.late, over * LATE); assert.equal(spend(a, 'late'), a.late); if (over) late++;
     // Shutting down costs money and moves the finish date by exactly the days lost.
     let was = 0, from = 0; const b = play({ level: 'foreman', seed, player: { crane: 'drive', date: s => { if (s.options.some(o => o.id === 'spring')) { was = s.due; from = s.day; return 'spring'; } return 'give'; } } }).s;
-    if (b.waited) { springs++; assert.equal(b.due - was, SPRING - from); assert.ok(spend(b, 'spring') > 20_000); assert.ok(!closed(b.diary.find(e => e.what === 'deck').day)); assert.ok(b.result.island < 100 - 8 * 7); }
+    if (b.waited) { springs++; assert.equal(b.due - was, SPRING - from); assert.ok(spend(b, 'spring') > 20_000); assert.ok(!closed(b.diary.find(e => e.what === 'deck').day)); assert.ok(b.result.third < 100 - 8 * 7); }
     // Dropped steel is paid for by the knock.
     const c = play({ level: 'foreman', seed, hands: -1 }).s; assert.ok(spend(c, 'knocks') >= 1_500 && spend(c, 'knocks') % 1_500 === 0);
     // Owning up costs what the button said, and never nothing.
@@ -214,10 +217,14 @@ test('the diary never puts a deck in the closed season without the letter, and n
 });
 
 test('the same seed plays the same game', () => { const a = play({ seed: 9, player: RUSHED }).s, b = play({ seed: 9, player: RUSHED }).s; assert.equal(a.spent, b.spent); assert.deepEqual(a.diary, b.diary); });
+test('the weight is never added up for a player who has to look for it, but the limit is on the sheet', () => {
+  for (const level of ['foreman', 'low']) { const rows = W.rigLines(level); assert.ok(rows.length >= 4); assert.ok(!rows.some(r => r[1] === W.kg(RIG_ALL)), 'the total is given away'); }
+  assert.ok(W.bridgeLines.some(r => r[1] === W.kg(LIMIT)), 'but the limit is on the sheet for anyone who looks');
+});
+test('every rule has its place in the book', () => { assert.deepEqual([...SPEC_ORDER, ...PERMIT_ORDER].sort(), Object.keys(CLAUSES).sort()); for (const c of PERMIT_ORDER) assert.match(CLAUSES[c].ref, /^Condition 3\d\d$/); });
 test('every ending and every choice can be reached', () => {
   for (let seed = 0; seed < 40; seed++) { const { s } = play({ level: 'foreman', seed, player: { crane: 'drive' }, watch }); note(s); endings[s.result.ending] = (endings[s.result.ending] ?? 0) + 1; }
   for (const e of ['firstclass', 'poorer', 'paid', 'gone', 'crane', 'both', 'fine']) assert.ok(endings[e], 'never reached: ' + e + ' ' + JSON.stringify(endings));
   assert.deepEqual(Object.keys(choices).sort(), Object.keys(CAREFUL).sort());
 });
 console.log(`${n} checks passed`, JSON.stringify(endings));
-export { choices };
