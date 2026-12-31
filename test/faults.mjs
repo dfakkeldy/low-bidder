@@ -146,6 +146,12 @@ await check('the same question three times, and three faults of one kind, each g
   const last = await page.evaluate(() => { const s = job.sim; while (s.mode !== 'end') { s.t = 1; s.go(); } job.tick(1 / 30); return [...document.querySelectorAll('.back')].map(b => b.textContent.match(/You saved \$[\d,]+/)[0]); }); assert.deepEqual(last.slice(-3), bills);
 });
 const once = p => /made to fail/.test(p) || ENGINE === 'firefox' && /^console: (Error|JSHandle@object)$/.test(p);      // All Firefox passes on of an error.
+await check('a job that fails while it loads says so, and so do three quick taps that fail', { query: 'seed=7&mute', quiet: once }, async page => {
+  await page.evaluate(() => { const [real] = job.jobs; job.jobs.push({ ...real, id: 'broken', rules() { throw new Error('made to fail'); } }); }); await click(page, '#title .btn'); await click(page, '[data-job=broken]');
+  await page.waitForSelector('#broken', { timeout: 4000 }); await page.click('#broken .btn'); await page.waitForSelector('#title');
+  await sign(page); await until(page, s => s.mode === 'task'); await settled(page); await page.evaluate(() => { const k = job.sim.task; k.nudge = () => { throw new Error('made to fail'); }; k.step = () => {}; });
+  for (let i = 0; i < 3; i++) { assert.equal(await page.locator('#broken').count(), 0, 'too soon'); await page.locator('.task [data-k]:not([data-k=tap])').first().click(); await wait(300); } await page.waitForSelector('#broken', { timeout: 1000 });
+});
 await check('one bad frame, or a bad sound, is got over', { query: 'seed=7', quiet: p => once(p) || /non-finite|isn’t one/.test(p) }, async page => {
   await click(page, '#title .btn'); await sign(page); await until(page, s => s.mode === 'beat' && s.beat.secs > 1); await page.evaluate(() => { const w = job.world, draw = w.draw.bind(w); let left = 1; w.draw = (...a) => { if (left-- > 0) throw new Error('made to fail'); draw(...a); }; }); const a = await now(page); await wait(400); assert.ok((await now(page)).clock > a.clock + .2, 'the clock stopped');
   await page.evaluate(() => { const own = job.jobs[0].sounds ??= {}; own.jack = v => v.tone(NaN, 0, 1, .1); job.sound.own = own; job.sim.say('jack'); job.sim.say('jack'); }); const b = await now(page); await wait(400); assert.ok((await now(page)).clock > b.clock + .2, 'a sound stopped the game');

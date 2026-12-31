@@ -40,7 +40,7 @@ function load(next: Job) { if (next === job) return; job = next; sim = job.rules
 /** Once what's on the page has been painted. Building a place can hold a phone up for a moment. */
 const painted = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
 const hud = new Hud(stage, now, {
-  async load(id) { const next = JOBS.find(j => j.id === id); if (next && next !== job) { await painted(); load(next); } },
+  async load(id) { const next = JOBS.find(j => j.id === id); if (next && next !== job) { await painted(); try { load(next); } catch (e) { console.error(e); stuck(); } } },
   begin(l) { sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home: fresh, stay: mark, press(id) { sim.tap(undefined, id); },
   mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 1000 * (sim.task?.linger?.(k) ?? .6)); } });
@@ -60,8 +60,8 @@ canvas.addEventListener('pointermove', e => {
 const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); apart = 0; if (e.pointerId === working) { working = -1; spot = null; } };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { e.preventDefault(); world.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
-// Everything the page asks for goes through attempt() too.
-for (const [name, act] of Object.entries(hud.acts)) Object.assign(hud.acts, { [name]: (...a: unknown[]) => attempt(() => act(...a)) });
+// Everything the page asks for goes through attempt() too, but for hold, which only sets a flag. A quick tap sends one of those as well, and it would look like a press that went right.
+for (const [name, act] of Object.entries(hud.acts)) if (name !== 'hold') Object.assign(hud.acts, { [name]: (...a: unknown[]) => attempt(() => act(...a)) });
 function touch(p: Spot, down: boolean) { const how = sim.task?.touch; if (how === 'tap' || how === 'press' && down) attempt(() => sim.tap(p)); else if (how === 'hold') spot = p; }
 const KEYS: Record<string, Held> = { ' ': 'hold', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
 /** A key on a hands-on job. Down holds unless the job steers up and down. With nothing to hold, Space and the right arrow tap. */

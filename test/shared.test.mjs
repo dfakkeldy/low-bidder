@@ -19,7 +19,7 @@ const good = (text, where) => { assert.ok(typeof text === 'string' && text.lengt
 for (const { job, how } of ALL) {
   const W = job.words, F = job.facts, name = job.id, early = new Map(); let winters = 0, faults = 0;       // early: what Foreman and Low bidder say before the trap has closed.
   const rule = (id, where) => { if (id) assert.ok(F.clauses[id], `${name} ${where} points at a rule that is not there: ${id}`); };
-  const task = s => { const w = W.task(s, s.task), l = W.live(s, s.task); assert.ok(l.f >= 0 && l.f <= 1, s.task.kind + ' meter at ' + l.f); return [w.title, w.how, l.text, ...w.keys.flatMap(k => [k.label, k.say ?? k.label])]; };
+  const task = s => { const w = W.task(s, s.task), l = W.live(s, s.task); assert.ok(l.f >= 0 && l.f <= 1, s.task.kind + ' meter at ' + l.f); return [w.title, w.how, l.text, ...l.mark ? [l.mark] : [], ...w.keys.flatMap(k => [k.label, k.say ?? k.label])]; };
   const watch = (s, step) => {
     const met = [], at = name + ' ' + step;
     if (s.mode === 'choice') { const c = W.choice(s, s.choice); met.push(c.title, c.text); if (c.warn) good(c.warn, at + ' warning'); rule(c.spec, at); for (const o of s.options) { assert.ok(Number.isInteger(o.days), `${at}: ${o.id} takes part of a day`); assert.ok(c.options[o.id], `${at} has no words for ${o.id}`); met.push(...c.options[o.id]); const time = o.time ?? c.times?.[o.id]; if (time !== undefined) met.push(time); } }

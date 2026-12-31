@@ -34,11 +34,11 @@ export function play({ job, how }, { level = 'foreman', seed = 1, bid = how.bid,
   const s = job.rules(), p = { ...how.careful, ...player };
   s.begin(level, seed); s.submit(bid);
   if (cheap) for (const b of s.bids) if (b.who) b.amount += 400_000;
-  let steps = 0, looked = 0; const seen = [];
+  let steps = 0, looked = 0, shown = null; const seen = [];
   while (s.mode !== 'end' && s.mode !== 'lost') {
     if (++steps > 400_000) throw new Error(`stuck in ${s.mode} ${s.choice ?? s.card ?? ''}`);
     const at = s.mode + ':' + (s.showing?.id ?? s.choice ?? s.beat?.what ?? s.card ?? '') + (s.task?.kind ?? '');
-    if (seen.at(-1) !== at) { seen.push(at); looked = steps; watch?.(s, at); } else if (during && s.task && steps - looked >= 15) { looked = steps; during(s, at); }
+    if (seen.at(-1) !== at || s.showing !== shown) { seen.push(at); shown = s.showing; looked = steps; watch?.(s, at); } else if (during && s.task && steps - looked >= 15) { looked = steps; during(s, at); }
     turn(s, p); s.step(1 / 30, s.mode === 'task' ? how.hand(s, hands) : STILL);
   }
   return { s, seen, steps };

@@ -101,7 +101,7 @@ export class World {
     const sp = this.spray; if (sp.mesh.mesh.visible = sp.life.some(l => l > 0)) { for (let i = 0; i < sp.life.length; i++) { const on = sp.life[i] > 0; if (on) { sp.life[i] -= dt; sp.v[i].y -= 9.8 * dt; sp.p[i].addScaledVector(sp.v[i], dt); } sp.mesh.put(i, sp.p[i].toArray() as XYZ, on ? .16 * clamp(sp.life[i], 0, 1) : .0001); } sp.mesh.done(); }
 
     // ---------------------------------------------------------------- camera
-    const [name, goal, away = false] = place.pick(s, tall, this.calm, box.h < 480), jump = this.key === '' || name !== this.key && (away || this.away), V = this.view; this.away = away;
+    const [name, goal, away = false] = place.pick(s, tall, this.calm, box.h <= 520 && box.w >= box.h), jump = this.key === '' || name !== this.key && (away || this.away), V = this.view; this.away = away;
     // A new step gets its own view back. What the player turned by hand is handed to the camera, which eases it away.
     const fresh = name !== this.key || s.steps !== this.step; if (fresh) { const by = this.turn; V.yaw += by.yaw; V.pitch = clamp(V.pitch + by.pitch, 1.5, 80); V.w *= by.zoom; V.h *= by.zoom; this.key = name; this.step = s.steps; this.turn = { yaw: 0, pitch: 0, zoom: 1 }; }
     // Round the short way. With less motion wanted, a new view is a cut and not a swing.
