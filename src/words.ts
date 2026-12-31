@@ -1,5 +1,5 @@
 import type { ClauseId } from './facts.ts';
-import { DEFECTS, LIMIT, RIG, RIG_ALL, dateOf, type ChoiceId, type DefectId, type Ending, type Level, type Sim } from './sim.ts';
+import { DAILY, DEFECTS, LIMIT, RIG, RIG_ALL, dateOf, type ChoiceId, type DefectId, type Ending, type Level, type Sim } from './sim.ts';
 
 // Nearly every word a player sees is in this file or facts.ts.
 export const TITLE = 'Low Bidder';
@@ -133,7 +133,7 @@ export function card(s: Sim, id: string): Card {
     'voidpatch!': { who: 'engineer', title: '“Bring me the boat.”', text: 'The inspector finds the patch from underneath. It comes out, along with everything loose behind it.', spec: 'honeycomb' },
     'three!': { who: 'engineer', title: '“Why is this dry?”', text: 'It’s Saturday, and the inspector came by anyway. The burlap goes back on and the week starts over.', spec: 'cure' },
     open: { title: 'The new bridge is open', text: s.site.fallen ? 'Trucks, boats on trailers and a school bus move off the causeway and onto the deck.' : 'The island’s traffic moves over to the new deck. The old truss is empty for the first time since 1950.' },
-    clean: s.corners > s.caught ? { title: 'One thing you leave out', text: 'You walk the whole job with the Engineer, and the bridge is sound. You don’t bring up the concrete that went in without them.' } : { title: 'Nothing to add', text: 'You walk the whole job with the Engineer. There’s nothing you’re hoping they won’t ask about.' },
+    clean: s.unseen || s.thin ? { title: s.unseen && s.thin ? 'Two things you leave out' : 'One thing you leave out', text: 'You walk the whole job with the Engineer, and the bridge is sound. You don’t bring up ' + [s.unseen ? 'the concrete that went in without them' : '', s.thin ? 'how little you had over the deck' : ''].filter(Boolean).join(', or ') + '.' } : { title: 'Nothing to add', text: 'You walk the whole job with the Engineer. There’s nothing you’re hoping they won’t ask about.' },
     told: { who: 'engineer', title: '“Thank you for telling me.”', text: 'It cost you time and money, and the Engineer writes down every bit of it. Then they sign.', spec: 'warranty' },
   };
   return c[id] ?? { title: id, text: '' };
@@ -171,17 +171,18 @@ export const ENDINGS: Record<Ending, { title: string; text: string }> = {
 };
 /** The same endings, told truly for how this job went. */
 export function ending(s: Sim, e: Ending) {
-  const base = ENDINGS[e], redone = s.caught > 0 || s.defects.some(d => d.state === 'fixed');
+  const base = ENDINGS[e], redone = s.caught > 0 || s.defects.some(d => d.state === 'fixed'), twice = s.diary.filter(d => d.kind === 'caught' || d.what === 'tell').reduce((n, d) => n + d.cost + d.days * DAILY, 0);
   if (e === 'crane' && s.asked) return { ...base, text: 'The Engineer told you in writing what the bridge could carry. You drove it on anyway. The island lost its road for eight days.' };
-  if (e === 'poorer' && redone) return { ...base, text: 'The bridge is sound. Doing things twice is what ate the money.' };
-  if (e === 'fine' && !redone) return { ...base, text: 'You poured concrete that nobody inspected. It came out sound, and you’re the only one who knows that was luck.' };
+  if (e === 'poorer' && twice >= -s.left) return { ...base, text: 'The bridge is sound. Doing things twice is what ate the money.' };
+  if (e === 'fine' && !redone && s.unseen) return { ...base, text: 'You poured concrete that nobody inspected. It came out sound, and you’re the only one who knows that was luck.' };
+  if (e === 'fine' && !redone && s.thin) return { ...base, text: 'You put less over the deck than the rule asks for, and the frost stayed away. The bridge is sound, and you’re the only one who knows that was luck.' };
   return base;
 }
 export const SCORE = { books: 'The books', bridge: 'The bridge', island: 'The island', profit: 'Profit', loss: 'Loss', diary: 'How it went', account: 'The account', again: 'Bid again', real: 'What really happened', madeup: 'What’s made up' };
 export const DIARY: Record<string, string> = {
   award: 'You signed the contract.', setup: 'Moved in', dig: 'Dug the mainland footing', ask: 'You asked the Engineer about the crane.', drive: 'You drove the whole rig onto the old bridge.', fell: 'The old bridge fell.', strip: 'You took the crane apart and brought it over in three loads.',
   barge: 'You barged the crane over.', rent: 'You rented a bigger crane.', causeway: 'A temporary causeway gave the island its road back.', salvage: 'You got the bridge and the crane out of the water.', clean: 'You cleaned the footing to rock.', footing: 'Poured the footing', mud: 'You poured the footing on mud.', 'mud!': 'The mud was found. You did the footing again.',
-  cage: 'Tied the abutment bars on site', ready: 'You ordered the bars ready-tied.', wait: 'You waited for the last four bars.', call: 'You called the inspection four bars short.', 'bars!': 'Four bars were missing. Nothing got poured.', notice: 'You gave a day’s notice before a pour.', nonotice: 'You poured without giving notice.', 'nonotice!': 'You drilled cores to prove a pour nobody saw.',
+  cage: 'Tied the abutment bars on site', ready: 'You ordered the bars ready-tied.', wait: 'You waited for the last four bars.', call: 'You called the inspection four bars short.', 'bars!': 'Four bars were missing. Nothing got poured.', notice: 'You gave a day’s notice before a pour.', nonotice: 'You gave no notice before a pour.', 'nonotice!': 'You drilled cores to prove a pour nobody saw.',
   pour: 'Poured the mainland abutment.', honeycall: 'You showed the Engineer the holes in the wall.', honeypatch: 'You patched the wall and buried it.', 'honeypatch!': 'The patch was found and cut out.', island: 'Built the island abutment', layers: 'You packed the fill in thin layers.', dump: 'You dumped the fill in.', 'dump!': 'The loose fill was found and dug out.',
   full: 'You placed the armour rock down to the toe.', shortrock: 'You stopped the armour rock at low tide.', 'shortrock!': 'The missing rock was found. You finished it.', storm: 'A storm cost you three days.', stormrock: 'A storm got in where the rock stops short.', steel: 'Set up for the steel', knocks: 'You knocked the steel on the way down.', levels: 'Steel levels checked', forms: 'Built the deck forms',
   close: 'You set the chairs close together.', wide: 'You spread the chairs out.', 'wide!': 'The mat dipped. You added more chairs.', approval: 'You got the winter pour approved in writing.', spring: 'You shut down until spring.', anyway: 'You sent for concrete with no approval.', 'anyway!': 'The trucks were turned back at the gate.', cover0: 'You left the new deck uncovered.', cover1: 'You covered the new deck with tarps.', cover2: 'You covered the new deck with insulation and tarps.', cover3: 'You built a heated housing over the deck.', 'cover!': 'The Engineer stopped the pour for want of protection.',

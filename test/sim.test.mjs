@@ -41,9 +41,9 @@ test('a careful player ends with a sound bridge at every level, and never loses 
 });
 test('the forecast is honest: it starts at the bid, moves only for a reason, and ends at the real profit', () => {
   for (const level of Object.keys(LEVELS)) for (let seed = 0; seed < 30; seed++) for (const crane of ['strip', 'drive', 'barge']) {
-    let first = null, last = 0, moves = 0;
-    const { s } = play({ level, seed, player: { crane }, watch: (s, at) => { if (at === 'choice:crane') first ??= s.course; if (s.mode === 'beat' || s.mode === 'letting' || s.certificate) return; if (s.course !== last) moves++; last = s.course; if (at === 'card:fell') assert.ok(s.course < first - 200_000, 'the collapse shows at once'); } });
-    assert.equal(first, Math.round((s.price - WORK) / 100) * 100); assert.ok(Math.abs(last - s.result.profit) <= 100, `${level} ${seed} ${crane}: ${last} against ${s.result.profit}`); if (crane === 'drive') assert.ok(s.late > 0); assert.ok(moves <= 7, moves + ' moves');
+    let first = null, last = 0, moves = 0, fell = 0;
+    const { s } = play({ level, seed, player: { crane }, watch: (s, at) => { if (at === 'choice:crane') first ??= s.course; if (s.mode === 'beat' || s.mode === 'letting' || s.certificate) return; if (at === 'choice:date' && !s.approved) assert.equal(s.course, last, `${level} ${seed} ${crane}: the date question changed the forecast`); if (s.course !== last) moves++; last = s.course; if (at === 'card:fell') { fell = s.course; assert.ok(s.course < first - 200_000, 'the collapse shows at once'); } if (at === 'choice:date' && fell && !s.approved) assert.ok(Math.abs(s.course - fell) < 12_000, `${level} ${seed}: ${fell} when it fell, ${s.course} at the date`); } });
+    assert.equal(first, Math.round((s.price - WORK) / 100) * 100); assert.ok(Math.abs(last - s.result.profit) <= 100, `${level} ${seed} ${crane}: ${last} against ${s.result.profit}`); if (crane === 'drive') assert.ok(s.late > 0); assert.ok(moves <= 6, `${level} ${seed} ${crane}: ${moves} moves`);
   }
 });
 test('driving the whole rig over always costs more than any other way', () => {
@@ -141,6 +141,57 @@ test('approval in writing means a heated housing and a day\'s notice, every time
   for (let seed = 0; seed < 80; seed++) { let given = 0; const { s } = play({ level: 'foreman', seed, player: { crane: 'drive', cover: s => s.options.some(o => o.id === 'c2') ? 'c2' : 'c3' }, watch: (s, at) => { if (at === 'choice:date' && s.approved) given++; } });
     if (!s.approved) continue; n++; assert.equal(given, 1); assert.ok(had(s, 'cover!')); assert.equal(spend(s, 'cover3'), COVERS[3]); assert.equal(s.diary.filter(e => e.what === 'cover3').length, 1); }
   assert.ok(n > 60);
+});
+const ALL = ['apprentice', 'foreman', 'low'];
+test('what the Engineer is told at the end is what happened', () => {
+  let quiet = 0, thin = 0, open = 0, cores = 0;
+  for (let seed = 0; seed < 300; seed++) {
+    const fair = play({ level: ALL[seed % 3], seed, player: { crane: 'drive' } }).s; assert.equal(fair.unseen, 0, 'an honest player has nothing to hide'); assert.equal(fair.thin, false);
+    const sly = play({ level: 'low', seed, player: { crane: 'strip', notice: 'now', cover: s => s.options[0].id } }).s, hidden = had(sly, 'nonotice') && !had(sly, 'nonotice!'); assert.equal(sly.unseen, hidden ? 1 : 0, 'seed ' + seed); hidden ? quiet++ : open++;
+    const cheap = play({ level: 'low', seed, player: { crane: 'strip', cover: s => s.options[0].id } }).s, laid = +cheap.diary.findLast(e => /^cover\d$/.test(e.what)).what[5]; assert.equal(cheap.unseen, 0); assert.equal(cheap.thin, laid < coverFor(cheap.forecast) && !cheap.defects.some(d => d.id === 'cold'), 'seed ' + seed); if (cheap.thin) thin++;
+    const deck = play({ level: ALL[seed % 3], seed, player: { date: s => s.options.some(o => o.id === 'now') ? 'now' : 'approval' } }).s; assert.equal(deck.unseen, had(deck, 'nonotice!') ? 0 : 1, 'the deck pour, seed ' + seed); if (seed % 3 === 0 && had(deck, 'nonotice!')) cores++;
+  }
+  assert.ok(quiet > 60 && open > 60 && thin > 10 && cores > 80, JSON.stringify({ quiet, open, thin, cores }));
+});
+test('once the Engineer has stopped a pour, nobody can say it went unseen', () => {
+  let n = 0; for (let seed = 0; seed < 200; seed++) { const { s } = play({ level: 'foreman', seed, player: { crane: 'strip', date: s => s.options.some(o => o.id === 'now') ? 'now' : 'approval', cover: s => s.options[0].id } }), stop = s.diary.findIndex(e => e.what === 'cover!'); if (stop < 0) continue; n++; assert.ok(!s.diary.slice(stop).some(e => e.what === 'nonotice!')); assert.equal(s.unseen, 0); }
+  assert.ok(n > 30, 'only ' + n);
+});
+test('bad concrete that gets hidden rusts, and waits out the warranty', () => {
+  let wall = 0, under = 0, found = 0;
+  for (let seed = 0; seed < 200; seed++) {
+    const { s } = play({ level: 'low', seed, hands: 0, player: { honeycomb: 'patch', voids: 'patch', certificate: 'sign' }, watch }); note(s); books(s);
+    for (const d of s.defects) if (/honeycomb|voids/.test(d.id) && d.state === 'showed') { d.id === 'voids' ? under++ : wall++; assert.equal(d.billed, 0); assert.ok(d.shown - s.certificate > WARRANTY); assert.equal(d.saved, d.id === 'voids' ? 9_000 + 4 * DAILY - 1_200 : 6_000 + 3 * DAILY - 900); }
+    if (had(s, 'honeypatch!') || had(s, 'voidpatch!')) found++;
+  }
+  assert.ok(wall > 40 && under > 40 && found > 20, JSON.stringify({ wall, under, found }));
+});
+test('a deck left to dry early is found some of the time, and starts its week over', () => {
+  let n = 0; for (let seed = 0; seed < 200; seed++) { const { s } = play({ level: 'apprentice', seed, player: { cure: 'three' } }), e = s.diary.find(e => e.what === 'three!'); if (e) { n++; assert.equal(e.days, 5); assert.ok(!s.defects.some(d => d.id === 'cure')); } else assert.ok(s.defects.some(d => d.id === 'cure')); }
+  assert.ok(n > 60 && n < 200, String(n));
+});
+test('a storm waits for a gap in the work, and misses only the quickest jobs', () => {
+  let met = 0, missed = 0;
+  for (let seed = 0; seed < 300; seed++) {
+    let from = ''; const { s } = play({ level: ALL[seed % 3], seed, player: { ...RUSHED, crane: ['strip', 'drive', 'barge'][seed % 3], date: CAREFUL.date, cover: CAREFUL.cover }, watch: (s, at) => { if (/^card:storm/.test(from)) assert.match(at, /^(beat:(dig|island|steel|levels|forms|rails)|choice:(footing|cage|backfill|rock|chairs|cure))$/, `seed ${seed}: a storm split a job, then ${at}`); from = at; } });
+    const gale = s.diary.findIndex(e => /^storm/.test(e.what)), short = s.diary.findIndex(e => e.what === 'shortrock'); if (short >= 0 && short < gale && !had(s, 'shortrock!')) { met++; assert.equal(s.diary[gale].what, 'stormrock', 'seed ' + seed); }
+    const storms = s.diary.filter(e => /^storm/.test(e.what)).length; assert.ok(storms <= 1); if (!storms) missed++;
+  }
+  assert.ok(met > 10 && missed < 30, JSON.stringify({ met, missed }));
+});
+test('every winter fault waits for a winter, even after a spring finish', () => {
+  let spring = 0; for (let seed = 0; seed < 80; seed++) { const { s } = play({ level: 'low', seed, player: { crane: 'drive', footing: 'mud', cure: 'three', rock: 'short', backfill: 'dump', certificate: 'sign', date: s => s.options.some(o => o.id === 'spring') ? 'spring' : 'give' } }); if (!s.waited) continue; spring++;
+    for (const d of s.defects) if (d.state === 'showed') { const m = dateOf(d.shown).month; assert.ok(d.id === 'backfill' ? m === 12 : m <= 4, `${d.id} in month ${m}`); assert.ok(d.shown - s.certificate <= 365, d.id); } }
+  assert.ok(spring > 60);
+});
+test('at the last page the forecast is what is in the bank, storm or no storm', () => {
+  let calm = 0; for (let seed = 0; seed < 300; seed++) play({ level: 'low', seed, player: { ...RUSHED, crane: 'rent', date: CAREFUL.date }, watch: (s, at) => { if (at !== 'choice:certificate' && at !== 'card:clean') return; if (!s.diary.some(e => /^storm/.test(e.what))) calm++; assert.ok(Math.abs(s.course - (s.left - Math.max(0, s.today - s.due) * LATE)) <= 50, 'seed ' + seed); } });
+  assert.ok(calm > 3, String(calm));
+});
+test('on 14 November the forecast already knows the letter is needed', () => {
+  let hit = 0;
+  for (let seed = 0; seed < 400 && hit < 5; seed++) play({ level: 'foreman', seed, player: { crane: 'drive' }, watch: (s, at) => { if (at !== 'choice:date' || s.approved) return; s.day = NOV15 - 1; const a = s.onCourse; s.day = NOV15 - 2; const b = s.onCourse; s.day = NOV15 + 4; hit++; assert.ok(b - a > 40_000, `${a} and ${b}`); } });
+  assert.ok(hit >= 5);
 });
 test('once caught, the inspector looks harder', () => {
   const found = short => { let n = 0; for (let seed = 0; seed < 600; seed++) if (had(play({ level: 'low', seed, player: { short, chairs: 'wide' } }).s, 'wide!')) n++; return n / 600; }, before = found('wait'), after = found('call');

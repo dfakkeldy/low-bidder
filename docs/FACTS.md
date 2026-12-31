@@ -69,7 +69,7 @@ The game's own list is `MADE_UP` in `src/facts.ts`, and a player can read it fro
 - **The old bridge's size and deck.** The 37 m span is measured from today's map, not from a drawing of the truss. The deck is drawn as planks, going by news photographs. No source we found says what it was made of.
 - **The old bridge's sheet, the float ticket and the tender page.** Teaching copies. The facts on the bridge sheet are real. The page isn't, and we don't know whether the real contractor was given the weight limit.
 - **After the collapse.** The eight days and the causeway are real. The clean-up time and cost aren't.
-- **When faults show.** Every date is invented. Frost, washout and settling faults come in the first winter and spring. Rust waits four to six years, past the warranty.
+- **When faults show.** Every date is invented. Sinking fill, frost, washout and a tipping wall come within the warranty, nearly always in the first winter and spring. Rust waits at least four years, past the warranty.
 - **After the warranty.** The game sends no more bills. It doesn't go into what the province could do about a fault that somebody hid.
 - **A footing on mud.** It gives way in one winter here. How a real one would fail depends on the ground.
 - **Being caught.** What happens next is invented, core drilling included. The spec limits when cores may be used.

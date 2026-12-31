@@ -19,11 +19,13 @@ const still = matchMedia('(prefers-reduced-motion: reduce)'); world.calm = still
 // ------------------------------------------------------------------ hands
 const held = { hold: false, left: false, right: false }; let at: number | null = null;
 const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), hold: held.hold, at });
-const letGo = () => { held.hold = held.left = held.right = false; at = null; };
+/** A tap holds its button for a moment. The next press, or the end of the job, ends that first. */
+let nudge = 0, nudged: keyof typeof held | null = null; const calm = () => { clearTimeout(nudge); if (nudged) held[nudged] = false; nudged = null; };
+const letGo = () => { calm(); held.hold = held.left = held.right = false; at = null; };
 const hud = new Hud(stage, sim, {
   begin(l: Level) { sound.wake(); sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b: Bid) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home() { const tries = sim.tries; Object.assign(sim, new Sim()); sim.tries = tries; }, bar() { sim.bar(); },
-  mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { held[k] = on; }, tap(k) { if (sim.task?.kind === 'cross') { sim.task.self = true; return; } held[k] = true; const was = sim.task; setTimeout(() => { if (sim.task === was) held[k] = false; }, 600); } });
+  mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.kind === 'cross') { sim.task.self = true; return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
 hud.muted = sound.muted;
 
 const fingers = new Map<number, { x: number; y: number }>(); let working = -1, apart = 0;
@@ -42,7 +44,7 @@ let spaceAtWork = false;                            // Space went down during a 
 addEventListener('keydown', e => {
   sound.wake(); if (e.metaKey || e.ctrlKey || e.altKey) return;
   // A key still held when a card comes up must not press the card's button.
-  if (e.repeat && sim.mode !== 'task' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return; }
+  if (e.repeat && (sim.mode !== 'task' || hud.reading) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return; }
   if (e.key === ' ' && !e.repeat) spaceAtWork = sim.mode === 'task' && !hud.reading;
   if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); if (sim.task?.kind === 'bars') { if (KEYS[e.key] === 'hold' && !e.repeat || KEYS[e.key] === 'right') sim.bar(); } else held[KEYS[e.key]] = true; return; }
   if (!e.repeat) hud.press(e.key);
@@ -62,15 +64,17 @@ function tick(dt: number, i = input()) {
   // Nothing moves behind the paperwork, so there is nothing new to draw.
   if (!hud.reading || stale) { world.draw(sim, dt, hud.layout(w, h)); stale = false; }
 }
-/** Drop the sharpness, then the shadows, on a phone that can't keep up. If a drop makes no difference, something else sets the
- *  pace, such as a battery saver, so put it back and leave it alone. */
-let frames = 0, spent = 0, before = 0, settled = false;
+/** Drop the sharpness, then the shadows, on a phone that can't keep up. Anything that makes no difference goes back the way it was:
+ *  something else sets the pace then, such as a battery saver. */
+let frames = 0, spent = 0, before = 0, step: 'sharp' | 'shade' | 'done' = 'sharp';
 function pace(ms: number) {
-  if (settled || ms > 200 || hud.reading) return; spent += ms; if (++frames < 90) return;
-  const mean = spent / frames; frames = spent = 0;
-  if (before && mean > before * .92) { world.scale = Math.min(best, world.scale / .82); settled = true; fit(); return; }
+  if (step === 'done' || ms > 200 || hud.reading) return; spent += ms; if (++frames < 90) return;
+  const mean = spent / frames, helped = !before || mean < before * .92; frames = spent = 0;
+  if (step === 'shade' && before) { if (!helped) world.shadows(true); step = 'done'; return; }
+  if (!helped) { world.scale = Math.min(best, world.scale / .82); fit(); step = 'shade'; }
   if (mean < 24) { before = 0; return; }
-  if (world.scale > .8) { before = mean; world.scale = Math.max(.75, world.scale * .82); fit(); } else { world.shadows(false); settled = true; }
+  before = mean;
+  if (step === 'sharp' && world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); fit(); } else { step = 'shade'; world.shadows(false); }
 }
 function frame(now: number) { const ms = last ? now - last : 16; last = now; tick(Math.min(ms / 1000, .05)); pace(ms); requestAnimationFrame(frame); }
 world.warm(); tick(1 / 60);

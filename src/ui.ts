@@ -141,9 +141,9 @@ export class Hud {
     n.querySelectorAll<HTMLElement>('[data-k]').forEach(b => {
       if (k.kind === 'bars') { b.onclick = () => this.acts.bar(); return; }
       // A quick tap, or a click from a switch or a screen reader, does a little of the job too.
-      const key = b.dataset.k as 'hold'; let since = 0; const off = () => { b.classList.remove('down'); this.acts.hold(key, false); if (since && performance.now() - since < 250) this.acts.tap(key); since = 0; };
+      const key = b.dataset.k as 'hold'; let since = 0, pressed = false; const off = () => { if (!pressed) return; pressed = false; b.classList.remove('down'); this.acts.hold(key, false); if (since && performance.now() - since < 250) this.acts.tap(key); since = 0; };
       b.onclick = e => { if (e.detail === 0) this.acts.tap(key); };
-      b.onpointerdown = e => { e.preventDefault(); since = performance.now(); b.setPointerCapture(e.pointerId); b.classList.add('down'); this.acts.hold(key, true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault();
+      b.onpointerdown = e => { e.preventDefault(); since = performance.now(); pressed = true; b.setPointerCapture(e.pointerId); b.classList.add('down'); this.acts.hold(key, true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault();
     });
     this.put(n, `${words.title}. ${words.how}`);
     const how = n.querySelector<HTMLElement>('[data-how]')!, bar = n.querySelector<HTMLElement>('.meter i'); let was = '';

@@ -72,8 +72,8 @@ export const SPARE_BID = [0, .03, .06];
 export const WORK = (Object.values(PLAN) as Job[]).reduce((n, j) => n + j.cost + j.days * DAILY, 0);
 
 /** now: put right before the certificate. later: after it shows. shows: days after the certificate. mark: out of 100 for the bridge. */
-export const DEFECTS: Record<DefectId, { now: number; days: number; later: number; shows: [month: number, date: number, years: number]; mark: number }> = {
-  backfill: { now: 20_000, days: 5, later: 42_000, shows: [12, 22, 0], mark: 12 },
+export const DEFECTS: Record<DefectId, { now: number; days: number; later: number; shows: number | [month: number, date: number, years: number]; mark: number }> = {
+  backfill: { now: 20_000, days: 5, later: 42_000, shows: 12, mark: 12 },
   cold: { now: 75_000, days: 16, later: 170_000, shows: [1, 20, 0], mark: 34 },
   honeycomb: { now: 8_000, days: 3, later: 36_000, shows: [6, 12, 4], mark: 12 },
   cure: { now: 9_000, days: 3, later: 26_000, shows: [2, 1, 0], mark: 10 },
@@ -427,7 +427,7 @@ export class Sim {
       case 'short.call': this.returns++; this.first(beat('call', .8, undefined, 'corner'), ...nabbed('bars!', 1_800, 2), run(() => { this.missing = 0; this.site.cage = 1; })); break;
 
       case 'notice.give': this.first(beat('notice', 1.2, { forms: 1 }, 'good')); break;
-      case 'notice.now': this.first(beat('nonotice', .6, { forms: 1 }, 'corner')); this.after('poured', () => this.look(1.4) ? nabbed('nonotice!', 14_000, 4) : []); break;
+      case 'notice.now': this.first(beat('nonotice', .6, { forms: 1 }, 'corner')); this.after('poured', () => this.look(1.4) ? nabbed('nonotice!', 14_000, 4) : [run(() => this.unseen++)]); break;
 
       case 'honeycomb.call': case 'voids.call': this.first(beat(c === 'voids' ? 'voidcall' : 'honeycall', 1.8, undefined, 'good'), run(() => this.say('stamp'))); break;
       case 'honeycomb.patch': case 'voids.patch': {
@@ -447,7 +447,7 @@ export class Sim {
         break;
       }
       case 'date.give': this.first(beat('notice', 1.2, undefined, 'good')); break;
-      case 'date.now': this.first(beat('nonotice', .6, undefined, 'corner')); this.after('decked', () => this.look(1.4) ? nabbed('nonotice!', 14_000, 4) : []); break;
+      case 'date.now': this.first(beat('nonotice', .6, undefined, 'corner')); this.after('decked', () => this.look(1.4) ? nabbed('nonotice!', 14_000, 4) : [run(() => this.unseen++)]); break;
       case 'date.approval': this.approved = true; this.first(beat('approval', 2, undefined, 'good'), run(() => this.say('stamp')), card('approved'), { type: 'choice', id: 'date' }); break;
       case 'date.spring': this.first({ type: 'beat', what: 'spring', cost, days: 0, secs: .3, kind: 'plain' }, { type: 'do', run: () => this.winterOut() }, card('spring'), { type: 'choice', id: 'date' }); break;
       case 'date.anyway': this.told.date = true; this.first(beat('anyway', 1, undefined, 'corner'), ...nabbed('anyway!', 0, 1), { type: 'choice', id: 'date' }); break;
@@ -500,18 +500,20 @@ export class Sim {
   /** A day lost at the last inspection can push the pour past the date. Then the date question comes round again, before the cover. */
   private slipped() {
     if (!closed(this.day) || this.approved) return;
-    this.pending.decked = []; this.told.cover = false; this.queue.shift();
+    this.told.cover = false; this.queue.shift();
     this.first({ type: 'card', what: 'slipped' }, { type: 'choice', id: 'date' }, { type: 'do', run: () => this.weather() }, { type: 'choice', id: 'cover' });
   }
   /** The protection the Engineer wants to see before the pour, going by the forecast. */
   get asks() { return Math.max(coverFor(this.forecast), this.approved && closed(this.day) ? 3 : 0); }
   private covered(c: number, cost: number, nabbed: (what: string, cost: number, days: number) => Item[]) {
     const asked = this.asks;
-    if (c < asked && (this.approved || this.look(1.25))) { this.told.cover = true; this.first(...nabbed('cover!', 0, 1), { type: 'do', run: () => this.slipped() }, { type: 'choice', id: 'cover' }); return; }
+    if (c < asked && (this.approved || this.look(1.25))) { this.told.cover = true; this.pending.decked = [];      // The Engineer is standing there now, so this pour gets seen.
+      this.first(...nabbed('cover!', 0, 1), { type: 'do', run: () => this.slipped() }, { type: 'choice', id: 'cover' }); return; }
     const need = coverFor(this.low);
     this.first({ type: 'beat', what: 'cover' + c, cost, days: 0, secs: .6, kind: c < asked ? 'corner' : 'plain' });
     this.after('decked', () => {
       const items: Item[] = [{ type: 'do', run: () => { this.site.cover = c; } }];
+      if (c < asked && !(c < need && this.low < 0)) items.push({ type: 'do', run: () => { this.thin = true; } });
       if (c < need && this.low < 0) items.push({ type: 'do', run: () => this.flaw('cold', c === need - 1 ? .7 : 1.2, COVERS[need] - COVERS[c], this.laid) }, { type: 'card', what: c < asked ? 'froze' : 'frozesurprise' });
       return items;
     });
@@ -542,7 +544,7 @@ export class Sim {
   // ---------------------------------------------------------------- the first winter
   private shows: Defect[] = [];
   private get snowfall() { const d = (this.certificate - 1) % 365 + 1; return d < dayOf(12, 10) && d > dayOf(2, 28) ? dateAfter(12, 10, this.certificate) : this.certificate; }
-  private dueDay(id: DefectId) { const [month, date, years] = DEFECTS[id].shows; return dateAfter(month, date, this.snowfall + 5, years); }
+  private dueDay(id: DefectId) { const when = DEFECTS[id].shows; if (typeof when === 'number') return this.snowfall + when; const [month, date, years] = when; return dateAfter(month, date, this.snowfall + 5, years); }
   /** The day the next hidden fault comes out, or 0. */
   get nextFault() { return this.shows.length ? this.dueDay(this.shows[0].id) : 0; }
   private show() {
@@ -555,6 +557,8 @@ export class Sim {
     this.diary.push({ day: d.shown, what: 'show-' + d.id, cost: d.billed, days: 0, kind: 'bad' });
     this.showing = d; this.t = 0; this.say('show');
   }
+  /** What the player got away with and nobody else knows: pours no inspector saw, and a deck with too little over it that didn't freeze. */
+  unseen = 0; thin = false;
   /** Shortcuts taken, found or not. */
   get corners() { return this.diary.filter(e => e.kind === 'corner').length; }
   private settle() {
@@ -618,19 +622,20 @@ export class Sim {
   get toGo() {
     if (this.certificate) return 0;
     let cost = 0, days = 0; const add = (j: Job) => { cost += j.cost; days += j.days; };
-    const item = (i: Item) => { if (i.type === 'beat') add(i); if (i.type === 'choice') add(this.right(i.id, i === this.now)); if (i.type === 'do') for (const k of i.plan ?? []) add(k === 'truss' && this.site.fallen ? UNCAUSEWAY : PLAN[k]); };
+    if (this.storm && this.queue.some(i => this.breather(i))) add(PLAN.storm);
+    const item = (i: Item) => { if (i.type === 'beat') add(i); if (i.type === 'choice') add(this.right(i.id, i === this.now, this.day + days)); if (i.type === 'do') for (const k of i.plan ?? []) add(k === 'truss' && this.site.fallen ? UNCAUSEWAY : PLAN[k]); };
     if (this.now?.type === 'choice') item(this.now);
-    this.queue.forEach(item); if (this.storm) add(PLAN.storm);
+    this.queue.forEach(item);
     return cost + days * DAILY + Math.max(0, Math.floor(this.day + days) - this.due) * LATE;
   }
-  /** The price of doing one step properly: as planned while it is still ahead, as it stands once the player is on it. */
-  private right(id: ChoiceId, now: boolean): Job {
+  /** The price of doing one step properly, on the day it is likely to come round. */
+  private right(id: ChoiceId, now: boolean, day: number): Job {
     switch (id) {
       case 'crane': case 'certificate': return { cost: 0, days: 0 };
       case 'short': return now ? { cost: 900, days: 1 } : { cost: 0, days: 0 };
       case 'footing': return PLAN.clean;
       case 'honeycomb': return FIX.honeycomb; case 'voids': return FIX.voids;
-      case 'date': return now && closed(this.day + 1) && !this.approved ? { cost: 4_000 + COVERS[3] - PLAN.cover.cost, days: 7 } : PLAN.ask;
+      case 'date': return closed(day + 1) && !this.approved ? { cost: 4_000 + COVERS[3] - PLAN.cover.cost, days: 7 } : PLAN.ask;
       case 'cover': return { cost: now ? COVERS[this.asks] : this.approved ? COVERS[3] : PLAN.cover.cost, days: 0 };
       default: return PLAN[id];
     }
