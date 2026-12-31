@@ -1,5 +1,6 @@
 {
-  // Low Bidder: the public site. One file, the built game (dist/index.html). No script, no storage, no cookies.
+  // Low Bidder: the public site. One file, the built game (dist/index.html). No server script, no server storage, no
+  // cookies. The browser remembers only the sound setting.
   //
   // Publish from the main checkout, on an up-to-date main:
   //   npm run build && wrangler deploy -c deploy/wrangler.jsonc

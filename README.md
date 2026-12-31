@@ -52,7 +52,7 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 
 ## Publish it
 
-The site is that one built file, on Cloudflare. `deploy/wrangler.jsonc` has the settings. Merging doesn't publish anything. From an up-to-date `main`:
+The site is that one built file, on Cloudflare. `deploy/wrangler.jsonc` has the settings. Merging doesn't publish anything. You need [Wrangler](https://developers.cloudflare.com/workers/wrangler/), signed in to the account that holds the address. From an up-to-date `main`:
 
 ```bash
 npm run build && wrangler deploy -c deploy/wrangler.jsonc
