@@ -88,7 +88,7 @@ export class Hud {
   }
   // ---------------------------------------------------------------- the title, the job board and how hard
   /** Turn to another page before the bidding starts. */
-  private to(at: Hud['at']) { this.at = at; this.key = ''; this.update(); if (at === 'title') this.sheet?.querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true }); }
+  private to(at: Hud['at']) { this.at = at; this.key = ''; this.update(); this.sheet?.querySelector('[data-first]')?.scrollIntoView({ block: 'nearest' }); if (at === 'title') this.sheet?.querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true }); }
   private top(title: string, back: string) { return `<div class="top"><div>${title}</div><button class="shut" data-back aria-label="${back}">${W.BOARD.back}</button></div>`; }
   private title() {
     const t = el(`<div id="title"><h1>${W.TITLE.replace(' ', '<br>')}</h1><p class="tag">${W.TAG}</p><button class="btn">${W.START.play}</button><button class="btn second">${W.START.about}</button><small>${this.words.place}. ${W.SIMPLE}</small></div>`);
@@ -106,7 +106,7 @@ export class Hud {
       on('keep', () => note()?.focus()); on('wipe', () => { results.clear(); this.to('board'); this.say.textContent = B.cleared; }); foot.scrollIntoView({ block: 'nearest' }); foot.querySelector<HTMLElement>('[data-keep]')!.focus({ preventScroll: true });
     };
     n.querySelectorAll<HTMLElement>('[data-job]').forEach(b => b.onclick = () => void this.pick(b.dataset.job!)); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.to('title');
-    note(); this.put(n, B.title); n.querySelector('[data-first]')?.scrollIntoView({ block: 'nearest' });
+    note(); this.put(n, B.title);
   }
   private async pick(id: string) { if (id !== this.now.job.id) { this.to('drive'); await this.acts.load(id); } this.to('levels'); }
   private drive() { this.put(el(`<div class="doing road"><span>${W.BOARD.driving}</span></div>`), W.BOARD.driving); }
