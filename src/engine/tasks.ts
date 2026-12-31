@@ -71,6 +71,7 @@ export class Lift implements Task {
   n = 0; tip = 0; tipV = 0; sway = 0; swayV = 0; y = 0; vy = 0; hop = 0; rest = 0; knocks = 0; done = false; landed = 0; age = 0; tries = 0;
   readonly from: number;                           // The crane swings each one in from this side: 1 is right, -1 is left.
   readonly seats: number[]; readonly start: number; readonly reach: number;
+  private idle = 0;                                // Seconds since anybody touched it. Past PATIENCE the operator is on their own, for this piece and the rest.
   static readonly TOP = 7.5;
   /** start: how far from its seat a piece begins. reach: how far out the hook may go. */
   constructor(from: 1 | -1, seats: number[], start = 7.5, reach = 24) { this.from = from; this.seats = seats; this.start = start; this.reach = reach; for (const x of seats) if (Math.abs(x) > reach) throw new Error(`a seat at ${x} is beyond the hook's reach of ${reach}`); this.fresh(); }
@@ -83,9 +84,10 @@ export class Lift implements Task {
   get over() { return Math.abs(this.off) < .4 && Math.abs(this.swayV) < .5; }
   step(dt: number, i: Input) {
     if (this.done) return;
+    this.idle = i.hold || i.side ? 0 : this.idle + dt;
     if (this.rest > 0) { this.rest -= dt; if (this.rest <= 0) { if (this.n >= this.seats.length) this.done = true; else this.fresh(); } return; }
-    // Nobody is left stuck: after a few knocks or a long while the operator finishes this one.
-    this.age += dt; const help = this.tries > 2 || this.age > 45;
+    // Nobody is left stuck: after a few knocks or a long while the operator finishes this one. With nobody at the buttons they go on to the next, until somebody presses one.
+    this.age += dt; const help = this.tries > 2 || this.age > 45 || this.idle > PATIENCE;
     let side = help ? clamp((this.seat - this.tip) * .8, -1, 1) : i.side;
     const gap = this.tip - this.seat, near = Math.abs(gap);
     if (!side && near < 1.1) side = clamp(-gap * 1.6, -.5, .5);     // Let go close by and the operator eases it in.

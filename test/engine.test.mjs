@@ -17,6 +17,11 @@ test('a pour can be worked one press at a time, in one long layer or a few short
 test('steel that cannot be reached is refused at once, not hung there for ever', () => {
   assert.throws(() => new Lift(1, [-28, 0, 28]), /28/); assert.doesNotThrow(() => new Lift(1, [-28, 0, 28], 7.5, 30)); const k = new Lift(1, [-24, 0, 24]); assert.ok(run(k) < 600 && k.done);
 });
+test('with nobody at the buttons the steel goes in, one piece after another, and a press takes it back', () => {
+  const one = run(new Lift(1, [0])), three = run(new Lift(1, [-12.3, 0, 12.3])); assert.ok(one > 40 && one < 55, one.toFixed(1)); assert.ok(three < one + 25, `one piece takes ${one.toFixed(1)} s and three take ${three.toFixed(1)}`);
+  // A press as the second piece comes out: it's the player's again, and stays theirs for as long as the first one was.
+  const k = new Lift(1, [-12.3, 0, 12.3]); let since = 0; run(k, () => { if (k.n === 1 && k.rest <= 0 && !since) { since = 1; return { side: 1, hold: false, at: null }; } if (since && k.n === 1) since += 1 / 30; return STILL; }); assert.ok(since > 40, `it was taken away again after ${since.toFixed(1)} s`);
+});
 test('bars go in by themselves in the end', () => { const k = new Bars('here', 12); assert.ok(run(k) < 120 && k.done); });
 
 /** Two days' work, the same question three nights running, and a hands-on job. */
