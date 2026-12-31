@@ -1,13 +1,17 @@
 // Everything here went wrong once: node --experimental-strip-types test/faults.mjs [words from a check's name]
+// GAME_ENGINE=webkit or firefox does it in those, apart from the few checks that need a real finger or a sound made faster than time. They only work in Edge or Chrome.
 // Real presses, keys and touches on the built game. The first job stands in for them all, except where a check goes through every job on the board.
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
-import { GAME, click, open, settled } from '../tools/browser.mjs';
+import { fileURLToPath } from 'node:url';
+import { ENGINE, GAME, click, open, settled } from '../tools/browser.mjs';
 import { BOARD, HUD, OOPS, QUIT } from '../src/engine/words.ts';
 import { ALL } from './drive.mjs';
 const wait = ms => new Promise(r => setTimeout(r, ms)), want = process.argv.slice(2).join(' '), [first] = ALL; let n = 0;
 async function check(name, options, fn) {
-  if (want && !name.includes(want)) return; const got = await open({ query: 'mute&seed=7', ...options }), quiet = options.quiet ?? (() => false);
+  if (want && !name.includes(want)) return; if (options.edge && ENGINE !== 'chromium') { console.log('--  not in ' + ENGINE + ': ' + name); return; }
+  const got = await open({ query: 'mute&seed=7', ...options }), quiet = options.quiet ?? (() => false);
   try { await fn(got.page, got); assert.deepEqual(got.problems.filter(p => !quiet(p)), []); } catch (e) { e.message = name + ': ' + e.message; throw e; } finally { await got.browser.close(); }
   n++; console.log('ok  ' + name);
 }
@@ -28,7 +32,7 @@ const now = page => page.evaluate(() => { const s = job.sim; return { mode: s.mo
 const on = page => page.evaluate(() => { const a = document.activeElement; return a.dataset.k ?? a.dataset.tool ?? (Object.keys(a.dataset)[0] || a.className || a.tagName); });
 const middle = async (page, sel) => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
-for (const [name, options] of [['mouse', {}], ['finger', { width: 844, height: 390, touch: true }]]) await check(`a double press on a card never answers what comes up under it, by ${name}`, options, async (page, { context }) => {
+for (const [name, options] of [['mouse', {}], ['finger', { width: 844, height: 390, touch: true, edge: true }]]) await check(`a double press on a card never answers what comes up under it, by ${name}`, options, async (page, { context }) => {
   const cdp = options.touch && await context.newCDPSession(page), press = async ([x, y]) => { if (cdp) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else await page.mouse.click(x, y); };
   // A card that leads straight to a choice, and one that leads straight to a hands-on job, put up by hand so that any first job will do.
   await sign(page); assert.ok(await until(page, s => s.mode === 'choice')); let early = 0; await page.evaluate(() => { window.ripe = []; addEventListener('pointerdown', () => ripe.push(job.hud.awake), true); });
@@ -41,12 +45,12 @@ for (const [name, options] of [['mouse', {}], ['finger', { width: 844, height: 3
   assert.ok(early, 'too slow to press twice'); if ((await now(page)).mode !== 'choice') return;
   await settled(page); await press(await middle(page, '.opt')); await wait(80); assert.notEqual((await now(page)).mode, 'choice', 'once it has settled, a press counts');
 });
-await check('a press held down through the end of a job is no answer to the card that comes up', { width: 390, height: 844, touch: true }, async (page, { context }) => {
+await check('a press held down through the end of a job is no answer to the card that comes up', { width: 390, height: 844, touch: true, edge: true }, async (page, { context }) => {
   const cdp = await context.newCDPSession(page); await sign(page); await until(page, s => s.mode === 'task' && job.words.task(s, s.task).keys.some(k => k.act === 'hold')); await wait(700);
   const [x, y] = await middle(page, '[data-k=hold]'); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wait(200);
   await page.evaluate(() => { const s = job.sim; s.queue.unshift({ type: 'card', what: 'clean' }); s.next(); }); await wait(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(150); assert.equal((await now(page)).mode, 'card');
 });
-await check('a hold button pressed as soon as it comes up works once the page has settled, and a stray tap on it does nothing', { width: 390, height: 844, touch: true }, async (page, { context }) => {
+await check('a hold button pressed as soon as it comes up works once the page has settled, and a stray tap on it does nothing', { width: 390, height: 844, touch: true, edge: true }, async (page, { context }) => {
   const cdp = await context.newCDPSession(page), held = () => page.evaluate(() => job.input().hold), finger = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) }); await sign(page);
   await until(page, s => s.mode === 'task' && job.words.task(s, s.task).keys.some(k => k.act === 'hold')); await page.waitForSelector('[data-k=hold]'); const p = await middle(page, '[data-k=hold]'); assert.equal(await page.evaluate(() => job.hud.awake), false, 'too slow to try it');
   await finger('touchStart', p); await finger('touchEnd'); await wait(60); assert.equal(await held(), false); await finger('touchStart', p); await settled(page); await wait(120); assert.equal(await held(), true, 'still held, and nothing happens'); await finger('touchEnd'); await wait(80); assert.equal(await held(), false, 'and it lets go');
@@ -112,12 +116,31 @@ await check('the same question three times, and three faults of one kind, each g
   for (let i = 0; i < 3; i++) bills.push(await page.evaluate(() => { const s = job.sim; s.t = 1; s.go(); job.tick(1 / 30); return document.querySelector('.sheet').textContent.match(/You saved \$[\d,]+/)?.[0]; })); assert.deepEqual(bills, ['You saved $100', 'You saved $200', 'You saved $300']);
   const last = await page.evaluate(() => { const s = job.sim; while (s.mode !== 'end') { s.t = 1; s.go(); } job.tick(1 / 30); return [...document.querySelectorAll('.back')].map(b => b.textContent.match(/You saved \$[\d,]+/)[0]); }); assert.deepEqual(last.slice(-3), bills);
 });
-const once = p => /made to fail/.test(p);
+const once = p => /made to fail/.test(p) || ENGINE === 'firefox' && /^console: (Error|JSHandle@object)$/.test(p);      // All Firefox passes on of an error.
 await check('one bad frame, or a bad sound, is got over', { query: 'seed=7', quiet: p => once(p) || /non-finite/.test(p) }, async page => {
   await click(page, '#title .btn'); await sign(page); await until(page, s => s.mode === 'beat' && s.beat.secs > 1); await page.evaluate(() => { const w = job.world, draw = w.draw.bind(w); let left = 1; w.draw = (...a) => { if (left-- > 0) throw new Error('made to fail'); draw(...a); }; }); const a = await now(page); await wait(400); assert.ok((await now(page)).clock > a.clock + .2, 'the clock stopped');
   await page.evaluate(() => { const own = job.jobs[0].sounds ??= {}; own.jack = v => v.tone(NaN, 0, 1, .1); job.sound.own = own; job.sim.say('jack'); job.sim.say('jack'); }); const b = await now(page); await wait(400); assert.ok((await now(page)).clock > b.clock + .2, 'a sound stopped the game');
 });
-await check('a game that keeps failing says so and offers a way out', { quiet: p => once(p) || p === 'console: Error' }, async page => {      // All Firefox passes on is "Error".
+await check('a long noise lasts, blows are not copies, a held sound starts and is put away, and a phone can play what matters', { edge: true, quiet: p => /Multiple instances of Three/.test(p) }, async page => {
+  const made = await build({ entryPoints: [fileURLToPath(new URL('../src/engine/sound.ts', import.meta.url))], bundle: true, format: 'iife', globalName: 'Made', target: 'es2022', write: false }); await page.evaluate(js => { (0, eval)(js + ';window.Made = Made'); }, made.outputFiles[0].text);
+  const got = await page.evaluate(async () => {
+    const { Sound, hum, hush } = Made, RATE = 24000, Real = window.AudioContext;
+    /** Make some seconds of sound at once. each(s, t) runs thirty times a second, the way a place's draw does. */
+    const make = async (secs, start, each) => { const off = new OfflineAudioContext(1, secs * RATE, RATE); window.AudioContext = function () { return off; }; const s = new Sound(); s.ready(); window.AudioContext = Real; hush(); Object.assign(hum, { water: 0, gulls: false });
+      let k = 0; const go = () => { const t = k++ / 30; each?.(s, t); if (each) s.frame({ clock: 0 }, 1 / 30); if (each && k / 30 < secs - .05) off.suspend(k / 30).then(() => { go(); off.resume(); }); }; go(); start?.(s); return { s, wave: (await off.startRendering()).getChannelData(0) }; };
+    const loud = (w, a, b) => { let n = 0; for (let i = a * RATE | 0; i < b * RATE; i++) n += w[i] ** 2; return Math.sqrt(n / ((b - a) * RATE)); };
+    /** What a phone's small speaker would play of it: next to nothing below 500 hertz. */
+    const small = w => { let out = w; for (let k = 0; k < 3; k++) { const r = 1 / (1 + 2 * Math.PI * 500 / RATE), o = new Float32Array(out.length); for (let i = 1; i < o.length; i++) o[i] = r * (o[i - 1] + out[i] - out[i - 1]); out = o; } return out; };
+    const alike = (w, a, b, len) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < len * RATE; i++) { const x = w[(a * RATE | 0) + i], y = w[(b * RATE | 0) + i]; ab += x * y; aa += x * x; bb += y * y; } return Math.abs(ab / Math.sqrt(aa * bb)); }, out = {};
+    const long = (await make(6, s => s.noise(0, 5, .4, 900, .8, 'lowpass', 4))).wave; out.long = loud(long, 3.4, 3.9) / loud(long, .5, 1); const hits = [], blows = (await make(3, null, (s, t) => { if (t >= hits.length) { hits.push(s.ctx.currentTime + .01); s.noise(0, .5, .4, 900); } })).wave; out.alike = alike(blows, hits[0], hits[1], .2);
+    const pump = await make(6, null, (s, t) => { if (t < 2) hum.steady.pump = { wave: 'noise', loud: .2, pitch: 900 }; }); out.pump = [loud(pump.wave, 1, 1.9), loud(pump.wave, 3.2, 3.9)]; out.left = pump.s.runs.size;
+    for (const name of ['caught', 'stamp']) out[name] = loud(small((await make(1, s => s.event(name))).wave), 0, .2); const engine = async n => (await make(2, null, () => { hum.motor = n; })).wave, usual = await engine(.055); out.engine = loud(small(usual), 1, 1.9); out.cap = loud(await engine(.4), 1, 1.9) / loud(await engine(.1), 1, 1.9);
+    // A phone call stops the sound in a state of its own. The next press has to bring it back.
+    let woke = 0; const s = new Sound(); s.ctx = { state: 'interrupted', resume: () => { woke++; return Promise.resolve(); } }; s.wake(); out.woke = woke; return out;
+  }), says = JSON.stringify(got);
+  assert.ok(got.long > .8, 'the noise ran out: ' + says); assert.ok(got.alike < .3, 'every blow is the same: ' + says); assert.ok(got.pump[0] > .01 && got.pump[1] < got.pump[0] / 20 && got.left === 0, 'held: ' + says); assert.ok(got.cap < 1.05, says); assert.equal(got.woke, 1); for (const k of ['caught', 'stamp', 'engine']) assert.ok(got[k] > .004, `a phone can hardly play ${k}: ${says}`);
+});
+await check('a game that keeps failing says so and offers a way out', { quiet: once }, async page => {
   await page.evaluate(() => { job.world.draw = () => { throw new Error('made to fail'); }; }); await wait(1500); assert.ok((await page.textContent('#broken')).includes(OOPS.title)); await page.click('#broken .btn'); await page.waitForSelector('#title');
 });
 await check('a page that fails to draw is tried again, and never taken as shown', { query: 'manual&mute&seed=7' }, async page => {

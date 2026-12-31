@@ -194,7 +194,7 @@ You don't have to do anything for these, but don't work round them:
 
 - `node --experimental-strip-types test/faults.mjs` does everything that once went wrong: double presses, the keyboard, a screen reader, slow phones, errors. It goes through every hands-on job on every board. Add part of a check's name to run only that one.
 - `node --experimental-strip-types test/play.mjs --job=<id>` plays it with a mouse, a finger, a phone on its side and a keyboard.
-- `node --experimental-strip-types test/board.mjs` looks over the job board, with pretend jobs to fill it. Put `GAME_ENGINE=webkit` or `GAME_ENGINE=firefox` in front to do it as Safari or Firefox would, after `npx playwright-core install webkit firefox`. `faults.mjs` takes them too, all but the checks that need a finger.
+- `node --experimental-strip-types test/board.mjs` looks over the job board, with pretend jobs to fill it. Put `GAME_ENGINE=webkit` or `GAME_ENGINE=firefox` in front to do it as Safari or Firefox would, after `npx playwright-core install webkit firefox`. `faults.mjs` takes them too, and leaves out the four checks that only work in Edge or Chrome.
 - `node tools/compare.mjs <old.html> dist/index.html` plays level 1 in both and says where the picture or the words part. Use it after touching the engine.
 - In a tool of your own, press with `click(page, selector)` from `tools/browser.mjs`. It waits until a press will count.
 - `node --experimental-strip-types tools/shots.mjs` takes a picture at every step. Look at all of them, on a desktop, an upright phone and a sideways phone.
