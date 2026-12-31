@@ -1,0 +1,18 @@
+{
+  "name": "low-bidder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Low Bidder: win a bridge job, then build it",
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:rules": "node --experimental-strip-types test/sim.test.mjs",
+    "test:words": "node --experimental-strip-types test/words.test.mjs",
+    "test:browser": "node test/play.mjs",
+    "test": "npm run typecheck && npm run test:rules && npm run build && npm run test:words"
+  },
+  "dependencies": { "three": "0.170.0" },
+  "devDependencies": { "@types/three": "0.170.0", "esbuild": "0.28.2", "playwright-core": "1.66.1", "typescript": "5.6.3" }
+}
