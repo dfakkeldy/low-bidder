@@ -1,0 +1,149 @@
+// Everything here went wrong once: node --experimental-strip-types test/faults.mjs [words from a check's name]
+// Real presses, keys and touches on the built game. The first job stands in for them all, except where a check goes through every job on the board.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { GAME, click, open, settled } from '../tools/browser.mjs';
+import { BOARD, HUD, OOPS, QUIT } from '../src/engine/words.ts';
+import { ALL } from './drive.mjs';
+const wait = ms => new Promise(r => setTimeout(r, ms)), want = process.argv.slice(2).join(' '), [first] = ALL; let n = 0;
+async function check(name, options, fn) {
+  if (want && !name.includes(want)) return; const got = await open({ query: 'mute&seed=7', ...options }), quiet = options.quiet ?? (() => false);
+  try { await fn(got.page, got); assert.deepEqual(got.problems.filter(p => !quiet(p)), []); } catch (e) { e.message = name + ': ' + e.message; throw e; } finally { await got.browser.close(); }
+  n++; console.log('ok  ' + name);
+}
+/** Sign for a job at once, whatever the price. */
+const sign = (page, how = first.how) => page.evaluate(bid => { const s = job.sim; s.begin('foreman', 7); s.submit(bid); for (const b of s.bids) if (b.who) b.amount += 400_000; s.t = 9; s.go(); }, how.bid);
+/** Play on by the rules alone until stop(s) is true, answering the careful way. */
+async function until(page, stop, how = first.how, picks = how.careful) {
+  for (let i = 0; i < 400; i++) {
+    const s = await page.evaluate(([hand, stop]) => {
+      const work = (0, eval)('(' + hand + ')'), done = (0, eval)('(' + stop + ')'), s = job.sim, still = { side: 0, hold: false, at: null };
+      for (let i = 0; i < 60_000; i++) { if (done(s)) return { there: true }; if (s.mode === 'choice') return plain(s); if (s.mode === 'end') return { over: true }; if (/letting|card|winter|beat/.test(s.mode)) s.go(); s.step(1 / 30, s.task ? work(s, 1) ?? still : still); } return { over: true };
+    }, [how.hand.toString(), stop.toString()]);
+    if (s.there) return true; if (s.over) return false; const a = picks[s.choice]; await page.evaluate(id => job.sim.choose(id), typeof a === 'function' ? a(s) : a);
+  }
+  throw new Error('never got there');
+}
+const now = page => page.evaluate(() => { const s = job.sim; return { mode: s.mode, at: s.choice ?? s.card ?? '', steps: s.steps, clock: s.clock, spent: s.spent, diary: s.diary.length }; });
+const on = page => page.evaluate(() => { const a = document.activeElement; return a.dataset.k ?? a.dataset.tool ?? (Object.keys(a.dataset)[0] || a.className || a.tagName); });
+const middle = async (page, sel) => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+for (const [name, options] of [['mouse', {}], ['finger', { width: 844, height: 390, touch: true }]]) await check(`a double press on a card never answers what comes up under it, by ${name}`, options, async (page, { context }) => {
+  const cdp = options.touch && await context.newCDPSession(page), press = async ([x, y]) => { if (cdp) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else await page.mouse.click(x, y); };
+  // A card that leads straight to a choice, and one that leads straight to a hands-on job, put up by hand so that any first job will do.
+  await sign(page); assert.ok(await until(page, s => s.mode === 'choice')); let early = 0; await page.evaluate(() => { window.ripe = []; addEventListener('pointerdown', () => ripe.push(job.hud.awake), true); });
+  for (const gap of [60, 140, 300]) {
+    await page.evaluate(() => { const s = job.sim, q = s.now; s.queue.unshift({ type: 'card', what: 'clean' }, q); s.next(); }); await settled(page); const p = await middle(page, '.sheet .btn'), was = await now(page); assert.equal(was.mode, 'card'); await page.evaluate(() => { ripe.length = 0; });
+    await press(p); await wait(gap); await press(p); await wait(80); const is = await now(page); if (await page.evaluate(() => ripe[1])) break; early++;      // On a busy computer the second press can come too late to be a double one. assert.equal(is.mode, 'choice', `${gap} ms apart: ${JSON.stringify(is)}`); assert.equal(is.diary, was.diary, 'nothing was picked');
+    // And all over the page, not only where the button was.
+    for (const o of await page.locator('.opt').all()) { const b = await o.boundingBox(); if (b.y > 0) await press([b.x + 20, b.y + 10]); } if (await page.evaluate(() => ripe.includes(true, 1))) break; assert.equal((await now(page)).steps, is.steps);
+  }
+  assert.ok(early, 'too slow to press twice'); if ((await now(page)).mode !== 'choice') return;
+  await settled(page); await press(await middle(page, '.opt')); await wait(80); assert.notEqual((await now(page)).mode, 'choice', 'once it has settled, a press counts');
+});
+await check('a press held down through the end of a job is no answer to the card that comes up', { width: 390, height: 844, touch: true }, async (page, { context }) => {
+  const cdp = await context.newCDPSession(page); await sign(page); await until(page, s => s.mode === 'task' && job.words.task(s, s.task).keys.some(k => k.act === 'hold')); await wait(700);
+  const [x, y] = await middle(page, '[data-k=hold]'); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wait(200);
+  await page.evaluate(() => { const s = job.sim; s.queue.unshift({ type: 'card', what: 'clean' }); s.next(); }); await wait(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(150); assert.equal((await now(page)).mode, 'card');
+});
+await check('a hold button pressed as soon as it comes up works once the page has settled, and a stray tap on it does nothing', { width: 390, height: 844, touch: true }, async (page, { context }) => {
+  const cdp = await context.newCDPSession(page), held = () => page.evaluate(() => job.input().hold), finger = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) }); await sign(page);
+  await until(page, s => s.mode === 'task' && job.words.task(s, s.task).keys.some(k => k.act === 'hold')); await page.waitForSelector('[data-k=hold]'); const p = await middle(page, '[data-k=hold]'); assert.equal(await page.evaluate(() => job.hud.awake), false, 'too slow to try it');
+  await finger('touchStart', p); await finger('touchEnd'); await wait(60); assert.equal(await held(), false); await finger('touchStart', p); await settled(page); await wait(120); assert.equal(await held(), true, 'still held, and nothing happens'); await finger('touchEnd'); await wait(80); assert.equal(await held(), false, 'and it lets go');
+});
+
+await check('every hands-on job on every board has a button, starts on the screen of an upright phone, and says so aloud', { width: 390, height: 844, touch: true, query: 'manual&mute&seed=7' }, async page => {
+  for (const { job: { id }, how } of ALL) {
+    await page.evaluate(id => job.load(id), id); await sign(page, how); let met = 0;
+    while (await until(page, s => s.mode === 'task' && !s.task.seen, how)) {
+      const at = await page.evaluate(() => { const k = job.sim.task; k.seen = true; for (let i = 0; i < 75; i++) { job.world.draw(job.sim, 1 / 30, job.hud.layout(innerWidth, innerHeight)); job.hud.update(); } return { name: [k.kind, k.where].filter(Boolean).join('-'), buttons: document.querySelectorAll('.task [data-k]').length, named: [...document.querySelectorAll('.task [data-k]')].every(b => (b.getAttribute('aria-label') ?? b.textContent).trim()), k: plain(k) }; }), name = `${id} ${at.name}`; met++;
+      assert.ok(at.buttons, name + ' has no button, so nobody can work it with a switch, a voice or a screen reader'); assert.ok(at.named, name + ' has a button with no name');
+      const go = how.press(at.k, false), spot = go.at ?? (Array.isArray(go.tap) ? go.tap : null); if (!spot) continue;
+      const seen = await page.evaluate(([u, v]) => { let best = null, miss = 9; for (let y = 84; y < innerHeight - 40; y += 6) for (let x = 0; x < innerWidth; x += 6) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = job.world.point(x, y, job.sim), off = p && Math.max(Math.abs(p.u - u), v === undefined ? 0 : Math.abs(p.v - v)); if (p && off < miss) { miss = off; best = [x, y]; } } return { best, miss }; }, spot);
+      assert.ok(seen.miss < .06, `${name} starts off the screen: the nearest spot is ${seen.miss.toFixed(2)} away`);
+    }
+    assert.ok(met >= how.tasks.length, `${id}: only ${met} hands-on jobs`);
+  }
+});
+await check('a screen reader hears a hands-on job, the days going by and who is speaking', { reduced: true }, async page => {
+  await page.evaluate(() => { window.said = []; new MutationObserver(() => said.push(document.getElementById('say').textContent)).observe(document.getElementById('say'), { childList: true, characterData: true, subtree: true }); });
+  await sign(page); await until(page, s => s.mode === 'beat' && s.beat.secs >= 1); await wait(150); assert.ok((await page.evaluate(() => said)).includes(await page.textContent('.doing span')), 'the caption');
+  await until(page, s => s.mode === 'task'); await wait(300); await page.evaluate(() => { said.length = 0; }); await wait(5500); const lines = await page.evaluate(() => said); assert.ok(lines.length >= 1 && lines.length <= 6, 'what the panel says, but not all of it: ' + lines);
+  const bar = page.locator('.task [role=progressbar]'); if (await bar.count()) assert.match(await bar.getAttribute('aria-valuenow'), /^\d+$/);
+  const card = await page.evaluate(() => { const s = job.sim; s.queue.unshift({ type: 'card', what: 'told' }); s.next(); job.hud.update(); return [document.getElementById('say').textContent, document.querySelector('.who').textContent, document.querySelector('.stamp').textContent]; }); assert.ok(card[0].includes(card[1]) && card[0].includes(card[2]), card[0]);
+});
+
+await check('Space works the button it is on, Caps Lock changes nothing, and a mouse hands the keyboard back', {}, async page => {
+  await sign(page); await until(page, s => s.mode === 'task' && ['left', 'hold'].every(a => job.words.task(s, s.task).keys.some(k => k.act === a))); await wait(200); const held = () => page.evaluate(() => job.input());
+  for (let i = 0; i < 12 && await on(page) !== 'left'; i++) await page.keyboard.press('Tab'); assert.equal(await on(page), 'left');
+  await page.keyboard.down(' '); await wait(60); assert.deepEqual([(await held()).side, (await held()).hold], [-1, false], 'on Left it steers left, and lowers nothing'); await page.keyboard.up(' '); assert.equal((await held()).side, 0);
+  assert.equal(await page.locator('.tip').isVisible(), true, 'the keys are named for somebody using them');
+  for (let i = 0; i < 12 && await on(page) !== 'papers'; i++) await page.keyboard.press('Shift+Tab'); await page.keyboard.press(' '); await wait(60); assert.equal(await page.locator('.folder').count(), 1, 'on Paperwork it opens the paperwork'); assert.equal((await held()).hold, false);
+  await page.keyboard.press('Escape'); await page.keyboard.press('P'); assert.equal(await page.locator('.folder').count(), 1, 'P with Caps Lock on'); await page.keyboard.press('Escape');
+  await page.keyboard.down('A'); assert.equal((await held()).side, -1); await page.keyboard.up('a'); assert.equal((await held()).side, 0);
+  await page.click('[data-tool=sound]'); await page.keyboard.down(' '); await wait(60); assert.equal((await held()).hold, true, 'after a mouse on Sound, Space goes back to the job'); await page.keyboard.up(' '); assert.equal(await page.locator('.tip').isVisible(), true); await page.mouse.click(5, 300); await wait(80); assert.equal(await page.locator('.tip').isVisible(), false);
+});
+await check('the folder keeps the keyboard, turns its pages and scrolls, and so does the last page', {}, async page => {
+  const inside = () => page.evaluate(() => !!document.activeElement.closest('.folder'));
+  await click(page, '#title .btn.second'); for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) { await page.keyboard.press(key); assert.ok(await inside(), key + ' left the folder'); assert.ok(await page.evaluate(() => document.activeElement.checkVisibility()), 'on something nobody can see'); }
+  await page.keyboard.press('Escape'); await sign(page); await page.keyboard.press('p'); const tabs = await page.locator('[data-tab]').count(), tab = () => page.evaluate(() => [...document.querySelectorAll('[data-tab]')].findIndex(t => t.matches('[aria-selected=true]')));
+  for (let i = 1; i < tabs; i++) { await page.keyboard.press('ArrowRight'); assert.equal(await tab(), i); } await page.keyboard.press('ArrowRight'); assert.equal(await tab(), tabs - 1);
+  const long = await page.evaluate(() => { const all = [...document.querySelectorAll('[data-tab]')]; for (const id of all.map(t => t.dataset.tab)) { document.querySelector(`[data-tab="${id}"]`).click(); const p = document.querySelector('.page'); if (p.scrollHeight > p.clientHeight + 200) return id; } });
+  if (long) { await page.keyboard.press('PageDown'); await wait(400); assert.ok(await page.evaluate(() => document.querySelector('.page').scrollTop) > 100, 'a long page scrolls as soon as it opens'); } await page.keyboard.press('Shift+Tab'); assert.ok(await inside()); await page.keyboard.press('Escape');
+  await until(page, s => s.mode === 'winter'); await page.evaluate(() => { const s = job.sim; while (s.mode !== 'end') { s.go(); s.step(1 / 30); } }); await wait(100); await page.keyboard.press('Enter'); await page.keyboard.press('End'); await wait(500);
+  const last = await page.evaluate(() => { const b = document.querySelector('.sheet .in'), r = [...document.querySelectorAll('[data-board]')].at(-1).getBoundingClientRect(); return { top: b.scrollTop, seen: r.bottom <= innerHeight && r.top > 0, mode: job.sim.mode }; }); assert.ok(last.top > 200 && last.seen && last.mode === 'end', JSON.stringify(last)); await page.keyboard.press('Escape'); await wait(60); assert.equal(await page.locator('.board').count(), 1, 'Escape goes back to the board');
+});
+
+await check('the clock stops in another window, Back asks first, and a reload warns', {}, async page => {
+  const asked = []; page.on('dialog', d => { asked.push(d.type()); void d.dismiss(); });
+  await sign(page); await until(page, s => s.mode === 'task'); await wait(200); await page.mouse.click(5, 300); await page.evaluate(() => dispatchEvent(new Event('blur'))); await wait(60); const a = await now(page); await wait(500); assert.equal((await now(page)).clock, a.clock, 'it ran on behind the player'); assert.equal(await page.textContent('.paused'), HUD.paused);
+  await page.mouse.click(5, 300); await wait(200); assert.ok((await now(page)).clock > a.clock); assert.equal(await page.locator('.paused').count(), 0);
+  await page.goBack().catch(() => {}); await wait(200); assert.equal(await page.textContent('.folder h2'), QUIT.title); assert.notEqual((await now(page)).mode, 'title'); await page.click('.folder .shut'); await wait(100);
+  await page.goBack().catch(() => {}); await wait(200); assert.equal(await page.textContent('.folder h2'), QUIT.title, 'it asks the second time too'); await page.click('[data-leave]'); await wait(200); assert.equal((await now(page)).mode, 'title'); assert.equal(await page.locator('.board').count(), 1);
+  assert.deepEqual(asked, []); await sign(page); await wait(200); await page.mouse.click(5, 300); await page.evaluate(() => { setTimeout(() => location.reload()); }); await wait(700); assert.deepEqual(asked, ['beforeunload']); assert.notEqual((await now(page)).mode, 'title', 'still on the job');
+});
+
+await check('the same question three times, and three faults of one kind, each get a page of their own', { query: 'manual&mute&seed=7' }, async page => {
+  await sign(page); await until(page, s => s.mode === 'choice');
+  const nights = await page.evaluate(() => { const s = job.sim, q = s.now, seen = []; let night = 0; const words = job.words.choice; job.words.choice = (s, id) => ({ ...words(s, id), title: 'Night ' + night }); s.picked = () => {}; s.queue.unshift(q, q);
+    for (night = 1; night <= 3; night++) { job.tick(1 / 30); seen.push(document.querySelector('.sheet h2').textContent); if (night < 3) { night++; night--; s.choose(s.options[0].id); } } job.words.choice = words; return seen; }); assert.deepEqual(nights, ['Night 1', 'Night 2', 'Night 3']);
+  const kind = await page.evaluate(() => Object.keys(job.sim.book.faults)[0]);
+  await page.evaluate(kind => { const s = job.sim; for (const [i, day] of [153, 154, 155].entries()) s.defects.push({ id: kind, day, size: 1, saved: 100 * (i + 1), state: 'hidden' }); s.queue = []; s.mended = () => {}; s.day = 300; s.sign(); job.tick(1 / 30); }, kind); const bills = [];
+  for (let i = 0; i < 3; i++) bills.push(await page.evaluate(() => { const s = job.sim; s.t = 1; s.go(); job.tick(1 / 30); return document.querySelector('.sheet').textContent.match(/You saved \$[\d,]+/)?.[0]; })); assert.deepEqual(bills, ['You saved $100', 'You saved $200', 'You saved $300']);
+  const last = await page.evaluate(() => { const s = job.sim; while (s.mode !== 'end') { s.t = 1; s.go(); } job.tick(1 / 30); return [...document.querySelectorAll('.back')].map(b => b.textContent.match(/You saved \$[\d,]+/)[0]); }); assert.deepEqual(last.slice(-3), bills);
+});
+const once = p => /made to fail/.test(p);
+await check('one bad frame, or a bad sound, is got over', { query: 'seed=7', quiet: p => once(p) || /non-finite/.test(p) }, async page => {
+  await click(page, '#title .btn'); await sign(page); await until(page, s => s.mode === 'beat' && s.beat.secs > 1); await page.evaluate(() => { const w = job.world, draw = w.draw.bind(w); let left = 1; w.draw = (...a) => { if (left-- > 0) throw new Error('made to fail'); draw(...a); }; }); const a = await now(page); await wait(400); assert.ok((await now(page)).clock > a.clock + .2, 'the clock stopped');
+  await page.evaluate(() => { const own = job.jobs[0].sounds ??= {}; own.jack = v => v.tone(NaN, 0, 1, .1); job.sound.own = own; job.sim.say('jack'); job.sim.say('jack'); }); const b = await now(page); await wait(400); assert.ok((await now(page)).clock > b.clock + .2, 'a sound stopped the game');
+});
+await check('a game that keeps failing says so and offers a way out', { quiet: p => once(p) || p === 'console: Error' }, async page => {      // All Firefox passes on is "Error".
+  await page.evaluate(() => { job.world.draw = () => { throw new Error('made to fail'); }; }); await wait(1500); assert.ok((await page.textContent('#broken')).includes(OOPS.title)); await page.click('#broken .btn'); await page.waitForSelector('#title');
+});
+await check('a page that fails to draw is tried again, and never taken as shown', { query: 'manual&mute&seed=7' }, async page => {
+  await sign(page); await until(page, s => s.mode === 'choice'); assert.ok(await page.evaluate(() => { const real = job.words.choice; job.words.choice = () => { throw new Error('no'); }; let threw = 0; for (let i = 0; i < 3; i++) try { job.hud.update(); } catch { threw++; } job.words.choice = real; job.hud.update(); return threw === 3 && !!document.querySelector('.opt'); }));
+});
+
+/** A pretend phone, on the clock the game reads: how long a frame takes with these sharpness and shadows. */
+const PHONE = ([base, pixels, shade]) => { let clock = 0; const real = requestAnimationFrame.bind(window); window.extra = 0; window.at = () => clock; window.frame = 0; window.requestAnimationFrame = go => { const w = window.job?.world; if (!w) return real(go); window.frame = Math.ceil((base + pixels * (w.scale / 2) ** 2 + (w.shade ? shade : 0) + extra) / 16.67 - .01) * 16.67; clock += window.frame; return setTimeout(() => go(clock), 0); }; };
+await check('a slow phone keeps time, is helped within seconds, and is helped again on a heavier job', { width: 390, height: 844, scale: 2, before: [PHONE, [30, 160, 40]] }, async page => {
+  const run = async s => { const t = await page.evaluate(() => at()); await page.waitForFunction(([t, s]) => at() - t > s * 1000, [t, s], { polling: 20 }); };
+  await run(4); const a = await page.evaluate(() => [at(), job.sim.clock]); await run(6); const b = await page.evaluate(() => [at(), job.sim.clock]); assert.ok(Math.abs((b[1] - a[1]) / (b[0] - a[0]) * 1000 - 1) < .05, `${((b[1] - a[1]) / (b[0] - a[0]) * 10000).toFixed(1)} s of game in 10`);
+  await run(20); const c = await page.evaluate(() => ({ ms: frame, scale: job.world.scale, shade: job.world.shade })); assert.ok(c.ms < 90 && c.scale < 1 && !c.shade, 'from 233 ms a frame: ' + JSON.stringify(c));
+  await page.evaluate(() => { const [real] = job.jobs; job.jobs.push({ ...real, id: 'heavier' }); job.world.scale = 1.6; extra = 60; job.load('heavier'); }); await run(20); const d = await page.evaluate(() => ({ ms: frame, scale: job.world.scale, shade: job.world.shade })); assert.ok(d.scale < 1 && !d.shade, 'the next job was not judged: ' + JSON.stringify(d));
+});
+
+await check('no shader is made in the middle of a job, and dropping the shadows makes none', { query: 'manual&mute&seed=7' }, async page => {
+  const count = () => page.evaluate(() => job.world.renderer.info.programs.length); await page.evaluate(() => job.advance(.5)); const from = await count(); await sign(page); const made = [];
+  for (let i = 0; i < 300; i++) { const last = await page.evaluate(() => { for (let i = 0; i < 6; i++) job.tick(1 / 30, job.sim.task ? { side: 0, hold: true, at: null } : undefined); return job.sim.steps; }); const s = await page.evaluate(() => job.sim.mode); if (await count() !== from) { made.push(await now(page)); break; } if (s === 'end') break; await until(page, `s => s.steps > ${last}`); }
+  assert.deepEqual(made, []); assert.equal((await now(page)).mode, 'end'); await page.evaluate(() => { job.world.shadows(false); job.advance(.2); }); assert.equal(await count(), from);
+});
+await check('the camera turns the short way, and with less motion it cuts', { query: 'manual&mute&seed=7' }, async page => {
+  const swing = calm => page.evaluate(calm => { const w = job.world, p = w.place, box = job.hud.layout(innerWidth, innerHeight), s = job.sim, pick = p.pick; let yaw = 170; w.calm = calm; p.pick = () => ['at' + yaw, { x: 0, y: 3, z: 0, yaw, pitch: 12, w: 40, h: 12 }]; for (let i = 0; i < 200; i++) w.draw(s, 1 / 30, box); yaw = -170; let turned = 0, most = 0, was = w.view.yaw; for (let i = 0; i < 200; i++) { w.draw(s, 1 / 30, box); let d = Math.abs(w.view.yaw - was); d = Math.min(d, Math.abs(d - 360)); turned += d; most = Math.max(most, d); was = w.view.yaw; } p.pick = pick; return [Math.round(turned), Math.round(most)]; }, calm);
+  const [turned, most] = await swing(false); assert.equal(turned, 20); assert.ok(most < 4); assert.deepEqual(await swing(true), [20, 20]);
+  const back = await page.evaluate(() => { const w = job.world, s = job.sim, box = job.hud.layout(innerWidth, innerHeight); w.calm = false; for (let i = 0; i < 90; i++) w.draw(s, 1 / 30, box); const home = w.view.yaw; w.look(-200, 0); w.draw(s, 1 / 30, box); s.steps++; w.draw(s, 1 / 30, box); const at = w.view.yaw + w.turn.yaw; for (let i = 0; i < 200; i++) w.draw(s, 1 / 30, box); return [Math.round(at - home), Math.round(w.view.yaw + w.turn.yaw - home)]; }); assert.ok(back[0] > 40, 'the view jumped back: ' + back); assert.ok(Math.abs(back[1]) < 9, 'and it eases home: ' + back);
+});
+await check('a browser that cannot read the game is told so', { quiet: () => true }, async page => {
+  const html = readFileSync(new URL(GAME), 'utf8').replace('<script type="module">', '<script type="module">this is not a script;'); await page.setContent(html); await wait(300); assert.match(await page.textContent('#wait'), /can’t run the game/);
+});
+console.log(`${n} checks passed. ${BOARD.title} and all.`);

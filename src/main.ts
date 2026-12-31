@@ -135,4 +135,4 @@ if (!manual) { requestAnimationFrame(frame); setTimeout(() => listen('ready', ()
 tick(1 / 60);
 document.fonts.ready.then(() => document.body.classList.add('ready'));
 /** For tests: the job, the game and the picture as they are at the moment. */
-Object.assign(window, { job: { jobs: JOBS, results, get id() { return job.id; }, get sim() { return sim; }, get words() { return job.words; }, world, hud, load(id: string) { const j = JOBS.find(j => j.id === id); if (j) load(j); }, advance(secs: number, i?: Input) { for (let t = 0; t < secs; t += 1 / 30) tick(1 / 30, i ?? input()); }, tick, input } });
+Object.assign(window, { job: { jobs: JOBS, results, get id() { return job.id; }, get sim() { return sim; }, get words() { return job.words; }, world, hud, sound, load(id: string) { const j = JOBS.find(j => j.id === id); if (j) load(j); }, advance(secs: number, i?: Input) { for (let t = 0; t < secs; t += 1 / 30) tick(1 / 30, i ?? input()); }, tick, input } });

@@ -1,9 +1,10 @@
 // Plays the built game in real time with real controls: node --experimental-strip-types test/play.mjs [mouse] [touch] [sideways] [keys] [--job=tittle]
 // With no kind named it does all four, and with no job named, every job on the board. How to play each one is in test/jobs.
-// Touch is a phone held upright. Sideways is a small one on its side.
+// Touch is a phone held upright. Sideways is a small one on its side. The mouse plays with the sound on, so a job's own sounds get heard by the test too.
+// It needs Edge or Chrome, for the fingers.
 // Every press goes through the browser the way a person's would. Nothing is called from inside the game.
 import { mkdirSync } from 'node:fs';
-import { open } from '../tools/browser.mjs';
+import { open, settled } from '../tools/browser.mjs';
 import { BOARD } from '../src/engine/words.ts';
 import { ALL } from './drive.mjs';
 const args = process.argv.slice(2), only = args.filter(a => a.startsWith('--job=')).map(a => a.slice(6)), named = args.filter(a => !a.startsWith('--')), kinds = named.length ? named : ['mouse', 'touch', 'sideways', 'keys'], wait = ms => new Promise(r => setTimeout(r, ms));
@@ -12,15 +13,15 @@ const LIMIT = 300_000;
 let bad = 0;
 for (const { job: { id: job, words: { trap } }, how } of ALL.filter(j => !only.length || only.includes(j.job.id))) {      // One job at a time, so a slow machine is never asked for more than four windows.
 const results = await Promise.all(kinds.map(async kind => {
-  const side = kind === 'sideways', phone = side || kind === 'touch', { browser, page, problems } = await open({ width: side ? 640 : phone ? 360 : 1100, height: side ? 360 : phone ? 740 : 720, touch: phone, query: 'mute&seed=7&job=' + job });
+  const side = kind === 'sideways', phone = side || kind === 'touch', { browser, page, problems } = await open({ width: side ? 640 : phone ? 360 : 1100, height: side ? 360 : phone ? 740 : 720, touch: phone, query: `${kind === 'mouse' ? '' : 'mute&'}seed=7&job=${job}` });
   const cdp = await page.context().newCDPSession(page), started = Date.now(), hands = {};
   const finger = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
   const middle = async sel => { const b = await page.locator(sel).first().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; };
   /** Press a button on a card: a click, a tap, or Tab and Enter. */
   async function press(sel, key) {
     if (kind === 'keys') { if (key) { await page.keyboard.press(key); return; } for (let i = 0; i < 40; i++) { if (await page.evaluate(q => document.activeElement?.matches(q), sel)) { await page.keyboard.press('Enter'); return; } await page.keyboard.press('Tab'); } throw new Error('no way to reach ' + sel + ' by keyboard'); }
-    await page.locator(sel).first().scrollIntoViewIfNeeded({ timeout: 4000 }); const p = await middle(sel);
-    if (phone) { await finger('touchStart', [p]); await finger('touchEnd', []); } else await page.mouse.click(...p);
+    await settled(page); await page.locator(sel).first().evaluate(b => { const r = b.getBoundingClientRect(); if (!b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) b.scrollIntoView({ block: 'center' }); }, null, { timeout: 4000 }); const p = await middle(sel);
+    if (phone) { await finger('touchStart', [p]); await finger('touchEnd', []); } else await page.mouse.click(...p); return p;
   }
   let down = '';                                   // The button, key or spot being held.
   async function hold(what, spot) {
@@ -33,7 +34,7 @@ const results = await Promise.all(kinds.map(async kind => {
   /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. */
   const spotFor = ([u, w]) => page.evaluate(([u, w]) => { let best = null, miss = 9; for (let y = 90; y < innerHeight - 40; y += 14) for (let x = 6; x < innerWidth; x += 12) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = job.world.point(x, y, job.sim), off = p && Math.max(Math.abs(p.u - u), w === null ? 0 : Math.abs(p.v - w)); if (p && off < miss) { miss = off; best = [x, y]; } } return miss < .08 ? best : null; }, [u, w ?? null]);
   const card = `[data-job=${job}]`, no = String(ALL.findIndex(j => j.job.id === job) + 1), sure = (ok, what) => { if (!ok) throw new Error(what); };
-  let err = '', leaned = false;
+  let err = '', leaned = false, doubles = 0;
   try {
     await wait(700); await press('#title .btn'); await wait(300); const notice = await page.textContent(card); sure(notice.includes(BOARD.fresh) && !notice.includes(trap), 'the board says too much about a job nobody has played: ' + notice);
     await press(card, no); await wait(300); await press('[data-l=foreman]', '2'); await wait(400);
@@ -52,7 +53,9 @@ const results = await Promise.all(kinds.map(async kind => {
       // The way to the paperwork stays in reach whatever else is on the screen.
       if (['choice', 'card', 'task', 'beat', 'winter'].includes(s.mode)) { const over = await page.evaluate(() => { const b = document.querySelector('[data-tool=papers]'), r = b?.getBoundingClientRect(), e = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b ? 'nothing: it is missing' : b.contains(e) ? '' : e?.className || e?.id || 'something'; }); if (over) throw new Error('the paperwork button is under ' + over + ' at ' + at); }
       if (Date.now() - since > 60_000) throw new Error('stuck at ' + at);
-      if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { await press('.sheet .btn'); await wait(120); } }
+      if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { const p = await press('.sheet .btn'); await wait(120);
+        // A second tap out of habit. It must never pick something on the page that has just come up.
+        if (kind === 'touch' && await page.evaluate(() => job.sim.mode === 'choice' && !job.hud.awake)) { const n = await page.evaluate(() => job.sim.steps); await finger('touchStart', [p]); await finger('touchEnd', []); await wait(80); if (await page.evaluate(() => job.sim.steps) !== n) throw new Error('a double tap answered ' + await page.evaluate(() => job.sim.diary.at(-1).what)); doubles++; } } }
       else if (s.mode === 'beat') {
         const spill = await page.evaluate(() => { const d = document.querySelector('.doing'), b = d?.querySelector('button')?.getBoundingClientRect(), a = d?.getBoundingClientRect(); return a && (a.left < 0 || a.right > innerWidth || b.right > a.right || d.scrollWidth > d.clientWidth + 1) ? d.textContent : ''; }); if (spill) throw new Error('a caption runs off the screen: ' + spill);
         if (!peeked && kind !== 'keys' && s.t > .3) {       // The paperwork has to open while the days are running.
@@ -68,7 +71,7 @@ const results = await Promise.all(kinds.map(async kind => {
         else if (want.tap) { const p = s.t > 1.2 ? await spotFor(want.tap) : null; if (p) { if (phone) { await finger('touchStart', [p]); await finger('touchEnd', []); } else await page.mouse.click(...p); } else if (s.t > 6 && await page.locator('[data-k=tap]').count()) await press('[data-k=tap]'); }
         else if (want.at) { const p = await spotFor(want.at); if (p) await hold('spot', p); }
         else if (want.far && !tapped && kind !== 'keys') {      // A quick tap, then a long press. The tap mustn't let go of the press.
-          tapped = true; const way = want.hold, axis = /left|right/.test(way) ? 'side' : 'up', p = await middle(`[data-k=${way}]`), press1 = async on => phone ? finger(on ? 'touchStart' : 'touchEnd', on ? [p] : []) : on ? (await page.mouse.move(...p), page.mouse.down()) : page.mouse.up(), pushed = () => page.evaluate(a => job.input()[a], axis);
+          tapped = true; await settled(page); const way = want.hold, axis = /left|right/.test(way) ? 'side' : 'up', p = await middle(`[data-k=${way}]`), press1 = async on => phone ? finger(on ? 'touchStart' : 'touchEnd', on ? [p] : []) : on ? (await page.mouse.move(...p), page.mouse.down()) : page.mouse.up(), pushed = () => page.evaluate(a => job.input()[a], axis);
           await press1(true); await wait(70); await press1(false); await wait(60); if (!await pushed()) throw new Error('a tap did nothing');
           await press1(true); await wait(800); const still = await pushed(); await press1(false); if (!still) throw new Error('a tap let go of the next press'); await wait(40); if (await pushed()) throw new Error('the button stayed down'); continue;
         } else await hold(want.hold ?? '');
@@ -87,8 +90,8 @@ const results = await Promise.all(kinds.map(async kind => {
     await press('[data-clear]'); await wait(400); await press('[data-wipe]'); await wait(400); sure((await page.textContent(card)).includes(BOARD.fresh), 'the results would not clear');
   } catch (e) { err = 'after the end: ' + e.message; }
   await browser.close();
-  return { job, kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), leaned, problems, err };
+  return { job, kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), leaned, doubles, problems, err };
 }));
-for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === how.tasks.length && !r.problems.length && !r.err && (r.kind !== 'keys' || r.leaned || how.leans === false); bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
+for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === how.tasks.length && !r.problems.length && !r.err && (r.kind !== 'keys' || r.leaned || how.leans === false) && (r.kind !== 'touch' || r.doubles); bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
 }
 process.exit(bad ? 1 : 0);
