@@ -78,7 +78,7 @@ export class World {
     const k = s.task, wide = tall ? .62 : 1;
     const wall = tall ? shot(-19, 2.3, NEW, 82, 12, 7.8, 5.4) : shot(-19, 2.3, NEW, 78, 12, 13, 5.4), over = tall ? shot(0, 3, NEW + .5, -62, 33, 20, 15) : shot(0, 3.2, NEW, 14, 36, 41, 11);
     switch (s.mode) {
-      case 'title': return ['title', shot(0, 3.4, 2, 32 + 7 * Math.sin(s.clock * .05), 9, 58 * wide, 17)];
+      case 'title': return ['title', shot(0, 3.4, 2, 32 + (this.calm ? 0 : 7 * Math.sin(s.clock * .05)), 9, 58 * wide, 17)];
       case 'desk': case 'letting': case 'lost': return ['desk', shot(-6, 3, 0, 44, 12, 64 * wide, 18)];
       case 'end': return ['end', shot(0, 3, NEW, 28 + 26 * Math.sin(s.t * .06), 12, 60 * wide, 18)];
       case 'winter': return s.showing ? ['fault' + s.showing.id, FAULT[s.showing.id]] : ['winter', shot(0, 3, NEW, 30, 11, 56 * wide, 16)];

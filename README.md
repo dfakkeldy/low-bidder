@@ -46,7 +46,7 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 
 `npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes a few seconds. These need Edge or Chrome:
 
-- `npm run test:browser` plays the built game in real time, once each with a mouse, touch and a keyboard. It takes about three minutes.
+- `npm run test:browser` plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about three minutes.
 - `node tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
 - `node tools/quotes.mjs` checks every quoted rule against the published documents.
 

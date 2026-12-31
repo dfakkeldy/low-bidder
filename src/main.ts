@@ -9,6 +9,7 @@ const store = { get(k: string) { try { return localStorage.getItem('low-bidder-'
 const sim = new Sim(), sound = new Sound();
 sound.muted = store.get('muted') === '1' || query.has('mute');
 
+document.getElementById('wait')?.remove();
 let world: World;
 try { world = new World(canvas); } catch (e) {
   stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>';
