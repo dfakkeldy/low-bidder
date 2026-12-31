@@ -51,9 +51,9 @@ export class Hud {
     addEventListener('pointerdown', () => { this.pressed = performance.now(); }, true); for (const up of ['pointerup', 'pointercancel']) addEventListener(up, () => { this.lifted = performance.now(); }, true);
     const early = (e: Event, at: number) => { if (at - this.since >= SETTLE || !this.sheet?.contains(e.target as Node)) return false; e.stopPropagation(); e.preventDefault(); return true; };
     stage.addEventListener('pointerdown', e => {
-      const now = performance.now(), b = (e.target as Element).closest<HTMLElement>('[data-k]'); if (!early(e, now) || !b || b.dataset.k === 'tap') return;
+      const now = performance.now(), at = this.pressed, b = (e.target as Element).closest<HTMLElement>('[data-k]'); if (!early(e, now) || !b || b.dataset.k === 'tap') return;
       // One that's still down on a hold button once the page has settled was meant for it.
-      setTimeout(() => { if (this.lifted < this.pressed && b.isConnected) b.onpointerdown!(e); }, SETTLE - now + this.since);
+      setTimeout(() => { if (this.pressed === at && this.lifted < at && b.isConnected) b.onpointerdown!(e); }, SETTLE - now + this.since);
     }, true); stage.addEventListener('click', e => { const now = performance.now(); if (e.detail) early(e, now - this.lifted < 400 ? this.pressed : now); }, true);
     addEventListener('keydown', e => this.inside(e), true);
   }

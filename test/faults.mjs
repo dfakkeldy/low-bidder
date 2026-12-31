@@ -40,7 +40,7 @@ for (const [name, options] of [['mouse', {}], ['finger', { width: 844, height: 3
     await page.evaluate(() => { const s = job.sim, q = s.now; s.queue.unshift({ type: 'card', what: 'clean' }, q); s.next(); }); await settled(page); const p = await middle(page, '.sheet .btn'), was = await now(page); assert.equal(was.mode, 'card'); await page.evaluate(() => { ripe.length = 0; });
     await press(p); await wait(gap); await press(p); await wait(80); const is = await now(page); if (await page.evaluate(() => ripe[1])) break; early++;      // On a busy computer the second press can come too late to be a double one. assert.equal(is.mode, 'choice', `${gap} ms apart: ${JSON.stringify(is)}`); assert.equal(is.diary, was.diary, 'nothing was picked');
     // And all over the page, not only where the button was.
-    for (const o of await page.locator('.opt').all()) { const b = await o.boundingBox(); if (b.y > 0) await press([b.x + 20, b.y + 10]); } if (await page.evaluate(() => ripe.includes(true, 1))) break; assert.equal((await now(page)).steps, is.steps);
+    for (const b of await page.evaluate(() => [...document.querySelectorAll('.opt')].map(o => o.getBoundingClientRect().toJSON()))) if (b.y > 0) await press([b.x + 20, b.y + 10]); if (await page.evaluate(() => ripe.includes(true, 1))) break; assert.equal((await now(page)).steps, is.steps);
   }
   assert.ok(early, 'too slow to press twice'); if ((await now(page)).mode !== 'choice') return;
   await settled(page); await press(await middle(page, '.opt')); await wait(80); assert.notEqual((await now(page)).mode, 'choice', 'once it has settled, a press counts');
@@ -53,7 +53,7 @@ await check('a press held down through the end of a job is no answer to the card
 await check('a hold button pressed as soon as it comes up works once the page has settled, and a stray tap on it does nothing', { width: 390, height: 844, touch: true, edge: true }, async (page, { context }) => {
   const cdp = await context.newCDPSession(page), held = () => page.evaluate(() => job.input().hold), finger = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) }); await sign(page);
   await until(page, s => s.mode === 'task' && job.words.task(s, s.task).keys.some(k => k.act === 'hold')); await page.waitForSelector('[data-k=hold]'); const p = await middle(page, '[data-k=hold]'); assert.equal(await page.evaluate(() => job.hud.awake), false, 'too slow to try it');
-  await finger('touchStart', p); await finger('touchEnd'); await wait(60); assert.equal(await held(), false); await finger('touchStart', p); await settled(page); await wait(120); assert.equal(await held(), true, 'still held, and nothing happens'); await finger('touchEnd'); await wait(80); assert.equal(await held(), false, 'and it lets go');
+  await finger('touchStart', p); await finger('touchEnd'); await wait(60); assert.equal(await held(), false); await finger('touchStart', p); await wait(700); assert.equal(await held(), true, 'still held, and nothing happens'); await finger('touchEnd'); await wait(80); assert.equal(await held(), false, 'and it lets go');
 });
 
 await check('every hands-on job on every board has a button, starts on the screen of an upright phone, and says so aloud', { width: 390, height: 844, touch: true, query: 'manual&mute&seed=7' }, async page => {
