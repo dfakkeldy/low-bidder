@@ -113,13 +113,14 @@ function ground(parent: T.Object3D, map: LandMap, { height, inland, roadAway }: 
     if (own === undefined && y >= .75 && y < 1.2 && !work) c.lerp(new T.Color(C.rock), .75);
     col.push(c.r * v, c.g * v, c.b * v);
   }
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, e = a + n + 1, f = e + 1; idx.push(a, e, b, b, e, f); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, e = a + n + 1, f = e + 1, y = (k: number) => pos[k * 3 + 1]; if (range && Math.abs(y(a) - y(f)) < Math.abs(y(b) - y(e))) idx.push(a, e, f, a, f, b); else idx.push(a, e, b, b, e, f); }        // Channels run clean when each square is split along them.
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const mat = snowy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .97 }), true); if (range) {
     // A hollow is wherever the ground lies lower than its neighbours.
     const sump = new Float32Array(pos.length / 3), h = (i: number, j: number) => pos[(clamp(j, 0, m) * (n + 1) + clamp(i, 0, n)) * 3 + 1];
     for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) sump[j * (n + 1) + i] = clamp((Math.max(h(i - 2, j) + h(i + 2, j), h(i, j - 2) + h(i, j + 2), h(i - 2, j - 2) + h(i + 2, j + 2), h(i - 2, j + 2) + h(i + 2, j - 2)) / 2 - h(i, j)) * 2.2, 0, 1);
-    g.setAttribute('sump', new T.BufferAttribute(sump, 1)); muddy(mat, sky);
+    const w = n + 1, even = (from: Float32Array) => from.map((v, k) => { const i = k % w, j = (k - i) / w; if (!i || !j || i === n || j === m) return v; return v * .3 + (from[k - 1] + from[k + 1] + from[k - w] + from[k + w]) * .115 + (from[k - w - 1] + from[k - w + 1] + from[k + w - 1] + from[k + w + 1]) * .06; });
+    g.setAttribute('sump', new T.BufferAttribute(even(even(sump)), 1)); muddy(mat, sky);
   } if (planes) mat.clippingPlanes = planes;
   const mesh = new T.Mesh(g, mat); mesh.receiveShadow = true; parent.add(mesh);
 }
@@ -133,13 +134,14 @@ function muddy(mat: T.MeshStandardMaterial, sky: T.Color) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         { vec2 q = vWorldP.xz; float lie = .5 + .25 * sin(q.x * .55 + 2. * sin(q.y * .31)) + .25 * sin(q.y * .47 + 2. * sin(q.x * .23)), below = 1. - smoothstep(-.6, .1, vWorldP.y);
           wetMud = below * mix(.35 + .4 * lie, 1., 1. - smoothstep(.1, 2.5, vWorldP.y - uLevel));
-          film = below * max(smoothstep(.46, .66, vSump + .22 * sin(q.x * 1.9 + 2. * sin(q.y * 1.1)) * sin(q.y * 1.6)), smoothstep(.86, .93, lie) * smoothstep(.975, .99, normalize(vWorldN).y));
+          film = below * max(smoothstep(.36, .58, vSump + .13 * sin(q.x * 1.9 + 2. * sin(q.y * 1.1)) * sin(q.y * 1.6)), smoothstep(.88, .95, lie) * smoothstep(.975, .99, normalize(vWorldN).y));
           diffuseColor.rgb *= mix(1., .72, wetMud) * mix(1., .62, film); roughnessFactor = mix(roughnessFactor, .36, wetMud * wetMud); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 q = vWorldP.xz; float a = sin(q.x * 5.1 + 1.7 * sin(q.y * .9) + q.y * 1.3), c = cos(q.y * 4.3 + 1.5 * sin(q.x * .8));
           normal = normalize(normal + (viewMatrix * vec4(a * .12, 0., c * .08, 0.)).xyz * wetMud * (1. - film) * smoothstep(80., 10., distance(cameraPosition, vWorldP))); }`)
       .replace('#include <opaque_fragment>', `{ float look = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
-          outgoingLight = mix(outgoingLight, uSkyLight, max(film * (.26 + .6 * look), wetMud * wetMud * .42 * look)); }
+          float ripple = .5 + .5 * sin(vWorldP.x * 3.1 + 2.2 * sin(vWorldP.z * 1.7)) * sin(vWorldP.z * 4.3 + 1.5 * sin(vWorldP.x * 2.3));
+          outgoingLight = mix(outgoingLight, uSkyLight * mix(vec3(1.), vec3(.86, .74, .68), film), max(film * (.2 + .14 * (ripple - .5) * smoothstep(60., 14., distance(cameraPosition, vWorldP)) + .62 * look), wetMud * wetMud * .42 * look)); }
         #include <opaque_fragment>`); };
   mat.customProgramCacheKey = () => 'snowymud';
 }

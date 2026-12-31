@@ -58,7 +58,7 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 
 ## Night, seasons and tides
 
-All of these are off until a job asks, and cost nothing when they're off.
+All of these are off until a job asks, and cost nothing when they're off. They were tried together on one site: 480,000 triangles against level 1's 400,000, 75 draws by day and 87 by night, and no slower at night.
 
 ### The hour of the day
 
@@ -125,7 +125,8 @@ Keep 0 at high water, because snow and the shore both go by it. Then:
 1. `water: { range: 12 }` in the `LandMap`, for a sea that never falls more than 12 metres.
 2. `...mudflat({ shores, low: 13.5, run: 50, creeks: [{ line, wide: 4, deep: 2 }] })` from `tide.ts` gives the map its `rise` and `tone`: a marsh shelf, a bank, red mud with gullies, and creeks. `low` must be deeper than `range`, or the sea has an edge. If you write your own `rise`, the same goes.
 3. `land.tide(y)` every frame, from 0 down to -12.
-4. In the place, `ground: (x, z) => land.surface(x, z)` keeps the camera out of the sea and the mud, and `lowest = -20` lets it go down there at all.
+4. Fog starts 90 metres out, and an upright phone has to stand a long way back to fit a wide shot. Keep shots to about 40 metres wide there, or the mud goes grey.
+5. In the place, `ground: (x, z) => land.surface(x, z)` keeps the camera out of the sea and the mud, and `lowest = -20` lets it go down there at all.
 
 Boats sit on the mud when the water leaves them. The mud shines where the water has just been. Anything of your own that floats needs `Math.max(tide, ground)`.
 

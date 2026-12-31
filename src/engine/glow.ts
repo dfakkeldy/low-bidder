@@ -116,7 +116,7 @@ export function skyline(scene: T.Scene, city: City): { level(n: number): void } 
     face(A, B, lo, hi, 1 * blind, id, w); face(B, D, lo, hi, .72 * blind, id + 3, d); face(E, A, lo, hi, .84 * blind, id + 7, d);
     const k = pos.length / 3; for (const q of [A, B, D, E]) { pos.push(q[0], hi, q[1]); uv.push(0, 0); info.push(-1.1, id); } index.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
-  block(long / 2, -6, long * 1.12, 60, -2, y, 1, true);
+  block(long / 2, -6, long * 1.12, 60, y - 30, y, 1, true);
   for (let i = 0; i < n; i++) {
     const back = i % 3 === 0, u = (i + .5 + (r() - .5) * .8) / n, hump = Math.exp(-Math.pow((u - .56) / .2, 2)) + .45 * Math.exp(-Math.pow((u - .2) / .09, 2)), h = 8 + r() * 9 + (tall - 14) * hump * (.35 + .65 * r()) * (back ? 1 : .8), w = 10 + r() * 13, d = 10 + r() * 10, at = u * long, id = i * 17.3 + 1, set = back ? 14 + r() * 22 : r() * 8;
     block(at, set, w, d, y, y + h, id); if (h > 30 && r() < .6) { const s = h * (.12 + r() * .1); block(at, set + 2, w * .62, d * .6, y + h, y + h + s, id + 5); }
