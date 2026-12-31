@@ -44,9 +44,13 @@ export class Sound implements Voice {
   private hum(type: OscillatorType, freq: number, cut: number) { const c = this.ctx!, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = type; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = 0; o.connect(f).connect(g).connect(this.out); o.start(); return { o, g }; }
   tone(freq: number, at: number, len: number, loud: number, type: OscillatorType = 'sine', slide = freq, hold = 0) { const c = this.ctx!, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .008); if (hold > .01) g.gain.setValueAtTime(loud, t + Math.min(hold, len * .95)); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len + .05); }
   noise(at: number, len: number, loud: number, freq: number, q = .8, type: BiquadFilterType = 'lowpass', hold = 0) { const c = this.ctx!, t = c.currentTime + at, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.hiss; n.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(loud, t); if (hold > 0) g.gain.setValueAtTime(loud, t + Math.min(hold, len * .95)); g.gain.exponentialRampToValueAtTime(.0008, t + len); n.connect(f).connect(g).connect(this.out); n.start(t, this.scrap = (this.scrap + .737) % 3); n.stop(t + len + .05); }      // A different scrap each time, or a run of blows sounds like a stuck record.
+  private told = new Set<string>();
+  /** A number that isn't one makes the browser throw, at every frame it lasts. The sound that has it is left out, and named once in the console. */
+  private wrong(name: string, what: unknown) { if (this.told.has(name)) return; this.told.add(name); console.error(`${name} has a number that isn’t one, so it’s left out:`, what); }
   /** Everything a place is holding on. A new name starts one, and one nobody has asked for in two seconds is put away. */
   private hold(dt: number, reading: boolean) {
     const now = this.ctx!.currentTime, c = this.ctx!;
+    for (const [name, s] of Object.entries(hum.steady)) if (![s.loud, s.pitch, s.cut ?? 0, s.narrow ?? 0, s.beat ?? 0, s.deep ?? 0].every(Number.isFinite)) { delete hum.steady[name]; this.wrong('hum.steady.' + name, s); }
     for (const [name, s] of Object.entries(hum.steady)) if (!this.runs.has(name)) {
       const f = c.createBiquadFilter(), g = c.createGain(), swing = c.createGain(), throb = c.createOscillator(), depth = c.createGain(), hiss = s.wave === 'noise', from = hiss ? c.createBufferSource() : c.createOscillator();
       if (from instanceof AudioBufferSourceNode) { from.buffer = this.hiss; from.loop = true; from.start(0, this.scrap = (this.scrap + .737) % 3); f.type = 'bandpass'; f.Q.value = s.narrow ?? .8; } else { from.type = s.wave as OscillatorType; from.start(); f.type = 'lowpass'; f.frequency.value = s.cut ?? 8000; }
@@ -83,11 +87,12 @@ export class Sound implements Voice {
   }
   frame(s: { clock: number }, dt: number, reading = false) {
     if (!this.ctx || this.muted) return;
-    this.hold(dt, reading); if (!reading) hum.steady = {};      // Asked for afresh each frame. Nothing is drawn behind the paperwork, so it's kept until that shuts.
+    for (const k of ['motor', 'pitch', 'water', 'wind'] as const) if (!Number.isFinite(hum[k])) { this.wrong('hum.' + k, hum[k]); hum[k] = QUIET[k]; }
     const now = this.ctx.currentTime, swell = .5 + .5 * Math.sin(s.clock * .7), storm = weather.storm.value, snow = weather.snow.value;
     this.sea.gain.setTargetAtTime((.03 + .03 * swell + .1 * storm) * hum.water, now, .3); this.wind.gain.setTargetAtTime((.2 + .1 * swell) * storm + (.006 + .02 * snow + .2 * hum.wind * (.6 + .4 * swell)) * (1 - storm), now, .5);
     this.motor.g.gain.setTargetAtTime(reading ? 0 : Math.min(.1, hum.motor), now, .12); this.motor.o.frequency.setTargetAtTime(hum.pitch, now, .15);
     this.buzz.g.gain.setTargetAtTime(!reading && hum.buzz ? .035 : 0, now, .04);
     this.gull -= dt; if (this.gull < 0 && hum.gulls && storm < .01 && !snow) { this.gull = 7 + (s.clock * 13 % 11); for (let i = 0; i < 3; i++) this.tone(1350, i * .24, .2, .018, 'sawtooth', 860); }
+    try { this.hold(dt, reading); } finally { if (!reading) hum.steady = {}; }      // Asked for afresh each frame. Nothing is drawn behind the paperwork, so it's kept until that shuts.
   }
 }
