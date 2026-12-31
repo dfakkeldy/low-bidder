@@ -126,6 +126,6 @@ table.acct { width: 100%; border-collapse: collapse; margin-top: 8px; font-varia
 @media (forced-colors: active) { .seg button[aria-pressed=true], .folder nav button[aria-selected=true] { background: Highlight; color: HighlightText; forced-color-adjust: none; } .seg button[aria-pressed=true] small { color: inherit; } .meter { border: 1px solid CanvasText; } .meter i, .meter i.poor { background: Highlight; forced-color-adjust: none; } }
 /* The words over a hands-on job change all the time. On an upright phone they keep room for two lines, so nothing under a finger moves. */
 @media (max-aspect-ratio: 1/1) { .task [data-how] { min-height: 2.84em; } }
-@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .opt, .tender { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .stamp, .sheet .btn, .sheet .opt, .sheet .tender, .doing button { animation: none; } .opt, .tender { transition: none; } }
 #wait, #nojs { position: fixed; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; padding: 24px; font: 700 20px/1.3 Head, sans-serif; }
 #broken { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 24px; background: var(--paper); } #broken b { font: 800 26px/1.2 Head; } #broken .btn { width: auto; }
