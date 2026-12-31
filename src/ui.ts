@@ -167,8 +167,8 @@ export class Hud {
   }
   private end() {
     const s = this.s, r = s.result!, E = W.ending(s, r.ending), S = W.SCORE, diary = s.diary.filter(e => e.kind !== 'quiet' && !(e.what === 'late' || e.what === 'drive' && s.cut === 0));
-    const time = s.diary.reduce((n, e) => n + e.days, 0) * DAILY, sum = (kinds: string[]) => s.diary.filter(e => kinds.includes(e.kind) && e.what !== 'late').reduce((n, e) => n + e.cost, 0), after = s.defects.reduce((n, d) => n + (d.billed ?? 0), 0);
-    const rows: [string, number][] = [['What you were paid', s.price], ['Building it', -(sum(['quiet', 'plain', 'good', 'corner']))], [`Time on site, ${W.days(s.diary.reduce((n, e) => n + e.days, 0))}`, -time], ['Doing things twice', -(sum(['caught', 'bad']) - after)], ['Late charges', -s.late], ['Repairs after you signed', -after]];
+    const time = s.diary.reduce((n, e) => n + e.days, 0) * DAILY, sum = (kinds: string[]) => s.diary.filter(e => kinds.includes(e.kind) && e.what !== 'late').reduce((n, e) => n + e.cost, 0), after = s.defects.reduce((n, d) => n + (d.billed ?? 0), 0), owned = s.diary.filter(e => e.what === 'tell').reduce((n, e) => n + e.cost, 0);
+    const rows: [string, number][] = [['What you were paid', s.price], ['Building it', -(sum(['quiet', 'plain', 'good', 'corner']) - owned)], [`Time on site, ${W.days(s.diary.reduce((n, e) => n + e.days, 0))}`, -time], ['Doing things twice', -(sum(['caught', 'bad']) - after + owned)], ['Late charges', -s.late], ['Repairs after you signed', -after]];
     const back = (what: string) => { const d = s.defects.find(x => 'show-' + x.id === what); return d ? `<p class="back">${W.trace(d.day, d.id)} ${W.saved(d.saved)}</p>` : ''; };
     const n = el(`<section class="sheet long"><div class="in"><h2>${E.title}</h2><p>${E.text}</p>
       <div class="marks"><div><h3>${S.books}</h3><b>${r.profit < 0 ? S.loss : S.profit}<br>${W.money(Math.abs(r.profit))}</b>${bays(r.stars[0])}</div><div><h3>${S.bridge}</h3><b>${r.bridge}%<br>sound</b>${bays(r.stars[1])}</div><div><h3>${S.island}</h3><b>${s.cut ? `${W.days(s.cut)}<br>cut off` : r.island > 97 ? 'Never<br>let down' : 'Road<br>kept open'}</b>${bays(r.stars[2])}</div></div>

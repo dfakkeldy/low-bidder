@@ -44,7 +44,7 @@ let spaceAtWork = false;                            // Space went down during a 
 addEventListener('keydown', e => {
   sound.wake(); if (e.metaKey || e.ctrlKey || e.altKey) return;
   // A key still held when a card comes up must not press the card's button.
-  if (e.repeat && (sim.mode !== 'task' || hud.reading) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return; }
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ' && (sim.mode !== 'task' || hud.reading))) { e.preventDefault(); return; }
   if (e.key === ' ' && !e.repeat) spaceAtWork = sim.mode === 'task' && !hud.reading;
   if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); if (sim.task?.kind === 'bars') { if (KEYS[e.key] === 'hold' && !e.repeat || KEYS[e.key] === 'right') sim.bar(); } else held[KEYS[e.key]] = true; return; }
   if (!e.repeat) hud.press(e.key);

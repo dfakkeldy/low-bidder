@@ -42,7 +42,7 @@ test('a careful player ends with a sound bridge at every level, and never loses 
 test('the forecast is honest: it starts at the bid, moves only for a reason, and ends at the real profit', () => {
   for (const level of Object.keys(LEVELS)) for (let seed = 0; seed < 30; seed++) for (const crane of ['strip', 'drive', 'barge']) {
     let first = null, last = 0, moves = 0, fell = 0;
-    const { s } = play({ level, seed, player: { crane }, watch: (s, at) => { if (at === 'choice:crane') first ??= s.course; if (s.mode === 'beat' || s.mode === 'letting' || s.certificate) return; if (at === 'choice:date' && !s.approved) assert.equal(s.course, last, `${level} ${seed} ${crane}: the date question changed the forecast`); if (s.course !== last) moves++; last = s.course; if (at === 'card:fell') { fell = s.course; assert.ok(s.course < first - 200_000, 'the collapse shows at once'); } if (at === 'choice:date' && fell && !s.approved) assert.ok(Math.abs(s.course - fell) < 12_000, `${level} ${seed}: ${fell} when it fell, ${s.course} at the date`); } });
+    const { s } = play({ level, seed, player: { crane }, watch: (s, at) => { if (at === 'choice:crane') first ??= s.course; if (s.mode === 'beat' || s.mode === 'letting' || s.certificate) return; if (at === 'choice:date' || at === 'card:approved') assert.equal(s.course, last, `${level} ${seed} ${crane}: the date question changed the forecast`); if (s.course !== last) moves++; last = s.course; if (at === 'card:fell') { fell = s.course; assert.ok(s.course < first - 200_000, 'the collapse shows at once'); } if (at === 'choice:date' && fell && !s.approved) assert.ok(Math.abs(s.course - fell) < 12_000, `${level} ${seed}: ${fell} when it fell, ${s.course} at the date`); } });
     assert.equal(first, Math.round((s.price - WORK) / 100) * 100); assert.ok(Math.abs(last - s.result.profit) <= 100, `${level} ${seed} ${crane}: ${last} against ${s.result.profit}`); if (crane === 'drive') assert.ok(s.late > 0); assert.ok(moves <= 6, `${level} ${seed} ${crane}: ${moves} moves`);
   }
 });
@@ -169,6 +169,15 @@ test('bad concrete that gets hidden rusts, and waits out the warranty', () => {
 test('a deck left to dry early is found some of the time, and starts its week over', () => {
   let n = 0; for (let seed = 0; seed < 200; seed++) { const { s } = play({ level: 'apprentice', seed, player: { cure: 'three' } }), e = s.diary.find(e => e.what === 'three!'); if (e) { n++; assert.equal(e.days, 5); assert.ok(!s.defects.some(d => d.id === 'cure')); } else assert.ok(s.defects.some(d => d.id === 'cure')); }
   assert.ok(n > 60 && n < 200, String(n));
+});
+test('the inspector sometimes finds loose fill and short rock, a stopped pour costs a day, and a failed inspection leaves a mark', () => {
+  let fill = 0, rock = 0, stops = 0;
+  for (let seed = 0; seed < 150; seed++) {
+    const a = play({ level: 'apprentice', seed, player: { backfill: 'dump', rock: 'short' } }).s; if (had(a, 'dump!')) fill++; if (had(a, 'shortrock!')) rock++;
+    assert.equal(play({ level: 'foreman', seed, player: { short: 'call' } }).s.result.bridge, 98);
+    let was = 0, up = 0; const c = play({ level: 'low', seed, player: { crane: 'strip', cover: s => s.options[0].id }, watch: (s, at) => { if (at === 'card:cover!' && s.course > was) up++; if (s.mode !== 'beat') was = s.course; } }).s, e = c.diary.find(e => e.what === 'cover!'); if (e) { stops++; assert.equal(e.days, 1); } assert.equal(up, 0, `seed ${seed}: being stopped raised the forecast`);
+  }
+  assert.ok(fill > 40 && fill < 150 && rock > 30 && rock < 150 && stops > 20, JSON.stringify({ fill, rock, stops }));
 });
 test('a storm waits for a gap in the work, and misses only the quickest jobs', () => {
   let met = 0, missed = 0;

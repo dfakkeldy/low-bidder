@@ -173,7 +173,8 @@ export const ENDINGS: Record<Ending, { title: string; text: string }> = {
 export function ending(s: Sim, e: Ending) {
   const base = ENDINGS[e], redone = s.caught > 0 || s.defects.some(d => d.state === 'fixed'), twice = s.diary.filter(d => d.kind === 'caught' || d.what === 'tell').reduce((n, d) => n + d.cost + d.days * DAILY, 0);
   if (e === 'crane' && s.asked) return { ...base, text: 'The Engineer told you in writing what the bridge could carry. You drove it on anyway. The island lost its road for eight days.' };
-  if (e === 'poorer' && twice >= -s.left) return { ...base, text: 'The bridge is sound. Doing things twice is what ate the money.' };
+  if (e === 'poorer' && twice >= -s.left) return { ...base, text: 'The bridge is sound. Doing things twice, and the days it took, is what ate the money.' };
+  if (e === 'fine' && !redone && s.unseen && did(s, 'honeycall', 'voidcall')) return { ...base, text: 'You poured concrete that nobody inspected, then had to show the Engineer the holes in some of it. The bridge the island got is a sound one, in the end.' };
   if (e === 'fine' && !redone && s.unseen) return { ...base, text: 'You poured concrete that nobody inspected. It came out sound, and you’re the only one who knows that was luck.' };
   if (e === 'fine' && !redone && s.thin) return { ...base, text: 'You put less over the deck than the rule asks for, and the frost stayed away. The bridge is sound, and you’re the only one who knows that was luck.' };
   return base;

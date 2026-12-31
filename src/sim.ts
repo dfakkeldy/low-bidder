@@ -492,7 +492,9 @@ export class Sim {
     this.first({ type: 'card', what: l.knocks ? 'knocks' : 'lifted' });
   }
   private checked() { this.site.deckBars = 1; const found = this.due_('checked'); this.first(...found, ...(found.some(i => i.type === 'card') ? [] : [{ type: 'card', what: 'cover' } as Item])); this.say('stamp'); }
+  private called = false;                          // This week's forecast is in.
   private weather() {
+    this.called = true;
     // The lowest night in the five days after the pour, and what the forecast says it will be.
     this.low = Math.round((normalLow(this.day + 2) + (this.rand() - .72) * 7) * 2) / 2;
     this.forecast = Math.round(this.low + this.rand() * 4 - 1);
@@ -500,7 +502,7 @@ export class Sim {
   /** A day lost at the last inspection can push the pour past the date. Then the date question comes round again, before the cover. */
   private slipped() {
     if (!closed(this.day) || this.approved) return;
-    this.told.cover = false; this.queue.shift();
+    this.told.cover = false; this.called = false; this.queue.shift();
     this.first({ type: 'card', what: 'slipped' }, { type: 'choice', id: 'date' }, { type: 'do', run: () => this.weather() }, { type: 'choice', id: 'cover' });
   }
   /** The protection the Engineer wants to see before the pour, going by the forecast. */
@@ -636,7 +638,7 @@ export class Sim {
       case 'footing': return PLAN.clean;
       case 'honeycomb': return FIX.honeycomb; case 'voids': return FIX.voids;
       case 'date': return closed(day + 1) && !this.approved ? { cost: 4_000 + COVERS[3] - PLAN.cover.cost, days: 7 } : PLAN.ask;
-      case 'cover': return { cost: now ? COVERS[this.asks] : this.approved ? COVERS[3] : PLAN.cover.cost, days: 0 };
+      case 'cover': return { cost: now || this.called ? COVERS[this.asks] : this.approved ? COVERS[3] : PLAN.cover.cost, days: 0 };
       default: return PLAN[id];
     }
   }
