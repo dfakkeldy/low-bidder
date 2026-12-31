@@ -1,65 +1,81 @@
-import { World } from './scene.ts';
-import { Sim, type Bid, type Input, type Level } from './sim.ts';
-import { Sound } from './sound.ts';
-import { Hud } from './ui.ts';
+import { JOBS } from './board.ts';
+import type { Job, Spot } from './engine/job.ts';
+import type { Input, Sim } from './engine/sim.ts';
+import { Sound } from './engine/sound.ts';
+import { World } from './engine/stage.ts';
+import { Hud, type Held } from './engine/ui.ts';
 
 const query = new URLSearchParams(location.search), manual = query.has('manual');     // Tests move time themselves.
 const stage = document.getElementById('stage')!, canvas = document.getElementById('view') as HTMLCanvasElement;
 const store = { get(k: string) { try { return localStorage.getItem('low-bidder-' + k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem('low-bidder-' + k, v); } catch { /* The game does not need it. */ } } };
-const sim = new Sim(), sound = new Sound();
+/** The job on the desk, and the game being played on it. Both change, so nothing should hold on to them. */
+let job: Job = JOBS.find(j => j.id === query.get('job')) ?? JOBS[0], sim: Sim = job.rules();
+const now = { get job() { return job; }, get sim() { return sim; } }, sound = new Sound();
 sound.muted = store.get('muted') === '1' || query.has('mute');
 
 document.getElementById('wait')?.remove();
 let world: World;
-try { world = new World(canvas); } catch (e) {
+sound.own = job.sounds ?? {};
+try { world = new World(canvas); world.load(job, sim); } catch (e) {
   stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>';
   throw e;
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)'); world.calm = still.matches; still.addEventListener('change', () => world.calm = still.matches);
 
 // ------------------------------------------------------------------ hands
-const held = { hold: false, left: false, right: false }; let at: number | null = null;
-const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), hold: held.hold, at });
+const held: Record<Held, boolean> = { hold: false, left: false, right: false, up: false, down: false }; let spot: Spot | null = null;
+const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), up: (held.up ? 1 : 0) - (held.down ? 1 : 0), hold: held.hold, at: spot && spot.u, across: spot && spot.v });
 /** A tap holds its button for a moment. The next press, or the end of the job, ends that first. */
-let nudge = 0, nudged: keyof typeof held | null = null; const calm = () => { clearTimeout(nudge); if (nudged) held[nudged] = false; nudged = null; };
-const letGo = () => { calm(); held.hold = held.left = held.right = false; at = null; };
-const hud = new Hud(stage, sim, {
-  begin(l: Level) { sound.wake(); sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b: Bid) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
-  home() { const tries = sim.tries; Object.assign(sim, new Sim()); sim.tries = tries; }, bar() { sim.bar(); },
-  mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.kind === 'cross') { sim.task.self = true; return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
+let nudge = 0, nudged: Held | null = null; const calm = () => { clearTimeout(nudge); if (nudged) held[nudged] = false; nudged = null; };
+const letGo = () => { calm(); for (const k in held) held[k as Held] = false; spot = null; };
+/** A new game on the same job, or on another one. */
+function fresh() { const tries = sim.tries; sim = job.rules(); sim.tries = tries; }
+function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); world.load(job, sim); sound.own = job.sounds ?? {}; stale = true; }
+const hud = new Hud(stage, now, {
+  begin(l) { sound.wake(); sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
+  home: fresh, press(id) { sim.tap(undefined, id); },
+  mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
 hud.muted = sound.muted;
 
 const fingers = new Map<number, { x: number; y: number }>(); let working = -1, apart = 0;
-canvas.addEventListener('pointerdown', e => { sound.wake(); canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); const u = fingers.size === 1 ? world.point(e.clientX, e.clientY, sim) : null; if (u !== null) { working = e.pointerId; touch(u); } });
+canvas.addEventListener('pointerdown', e => { sound.wake(); canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); const p = fingers.size === 1 ? world.point(e.clientX, e.clientY, sim) : null; if (p) { working = e.pointerId; touch(p, true); } });
 canvas.addEventListener('pointermove', e => {
   const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY;
-  if (e.pointerId === working) { const u = world.point(e.clientX, e.clientY, sim); if (u !== null) touch(u); return; }
+  if (e.pointerId === working) { const p = world.point(e.clientX, e.clientY, sim); if (p) touch(p, false); return; }
   if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (apart) world.zoom(apart / d); apart = d; } else world.look(dx, dy);
 });
-const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); apart = 0; if (e.pointerId === working) { working = -1; at = null; } };
+const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); apart = 0; if (e.pointerId === working) { working = -1; spot = null; } };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { e.preventDefault(); world.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
-function touch(u: number) { if (sim.task?.kind === 'bars') sim.bar(u); else at = u; }
-const KEYS: Record<string, 'hold' | 'left' | 'right'> = { ' ': 'hold', ArrowDown: 'hold', ArrowLeft: 'left', ArrowRight: 'right', a: 'left', d: 'right' };
-let spaceAtWork = false;                            // Space went down during a hands-on job.
+function touch(p: Spot, down: boolean) { const how = sim.task?.touch; if (how === 'tap' || how === 'press' && down) sim.tap(p); else if (how === 'hold') spot = p; }
+const KEYS: Record<string, Held> = { ' ': 'hold', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+/** A key on a hands-on job. Down holds unless the job steers up and down. With nothing to hold, Space and the right arrow tap. */
+function work(name: string, repeat: boolean) {
+  let key = KEYS[name]; const has = (act: string) => job.words.task(sim, sim.task!).keys.some(k => k.act === act), on = document.activeElement;
+  if ((key === 'up' || key === 'down') && !has(key)) { if (name !== 'ArrowDown') return; key = 'hold'; lent = true; }
+  // Somebody tabbing between the buttons means the one they are on.
+  if (name === ' ' && on instanceof HTMLElement && on.matches('[data-k=tap]:focus-visible')) { if (!repeat) sim.tap(undefined, on.dataset.id); return; }
+  if (sim.task!.tap && !has(key) && (key === 'hold' && !has('hold') || key === 'right')) { if (!repeat || key === 'right') sim.tap(); } else held[key] = true;
+}
+let spaceAtWork = false, lent = false;              // Space went down during a hands-on job. The down arrow is standing in for hold.
 addEventListener('keydown', e => {
   sound.wake(); if (e.metaKey || e.ctrlKey || e.altKey) return;
   // A key still held when a card comes up must not press the card's button.
   if (e.repeat && (e.key === 'Enter' || e.key === ' ' && (sim.mode !== 'task' || hud.reading))) { e.preventDefault(); return; }
   if (e.key === ' ' && !e.repeat) spaceAtWork = sim.mode === 'task' && !hud.reading;
-  if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); if (sim.task?.kind === 'bars') { if (KEYS[e.key] === 'hold' && !e.repeat || KEYS[e.key] === 'right') sim.bar(); } else held[KEYS[e.key]] = true; return; }
+  if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); work(e.key, e.repeat); return; }
   if (!e.repeat) hud.press(e.key);
 });
-addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } if (KEYS[e.key]) held[KEYS[e.key]] = false; });
+addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } const k = KEYS[e.key]; if (k) held[k] = false; if (k === 'down' && lent) lent = held.hold = false; });
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { letGo(); sound.rest(document.hidden); });
 
 // ------------------------------------------------------------------ time
 let w = 0, h = 0, last = 0, stale = true; const best = Math.min(devicePixelRatio || 1, 2); world.scale = best;
 const fit = () => { w = innerWidth; h = innerHeight; world.resize(w, h); stale = true; }; addEventListener('resize', fit); fit();
-let mode = sim.mode;
+let mode = sim.mode, task = sim.task;
 function tick(dt: number, i = input()) {
   if (!hud.reading) sim.step(dt, i);
-  if (sim.mode !== mode) { mode = sim.mode; letGo(); }
+  if (sim.mode !== mode || sim.task !== task) { mode = sim.mode; task = sim.task; letGo(); }
   for (const e of sim.events.splice(0)) { sound.event(e.name, e.data); world.event(e.name, sim); if (e.name === 'crack' && !world.calm) navigator.vibrate?.(200); }
   hud.update(); sound.frame(sim, dt, hud.reading);
   // Nothing moves behind the paperwork, so there is nothing new to draw.
@@ -78,7 +94,8 @@ function pace(ms: number) {
   if (step === 'sharp' && world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); fit(); } else { step = 'shade'; world.shadows(false); }
 }
 function frame(now: number) { const ms = last ? now - last : 16; last = now; tick(Math.min(ms / 1000, .05)); pace(ms); requestAnimationFrame(frame); }
-world.warm(); tick(1 / 60);
+tick(1 / 60);
 if (!manual) requestAnimationFrame(frame);
 document.fonts.ready.then(() => document.body.classList.add('ready'));
-Object.assign(window, { job: { sim, world, hud, advance(secs: number, i?: Input) { for (let t = 0; t < secs; t += 1 / 30) tick(1 / 30, i ?? input()); }, tick, input } });
+/** For tests: the job, the game and the picture as they are at the moment. */
+Object.assign(window, { job: { get id() { return job.id; }, get sim() { return sim; }, get words() { return job.words; }, world, hud, load(id: string) { const j = JOBS.find(j => j.id === id); if (j) load(j); }, advance(secs: number, i?: Input) { for (let t = 0; t < secs; t += 1 / 30) tick(1 / 30, i ?? input()); }, tick, input } });

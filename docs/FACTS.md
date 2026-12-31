@@ -11,7 +11,7 @@ The game has three kinds of statement, and keeps them apart: **rules** quoted wo
 | Spec book | [Standard Specification: Highway Construction and Maintenance](https://novascotia.ca/tran/publications/asphalt/standard-specification-manual-2026.pdf), Nova Scotia Public Works, January 2026 edition |
 | Move permit | [Special move permit conditions: over-weight moves](https://novascotia.ca/sns/pdf/ans-drivers-smp-over-weight-moves.pdf), procedure PR5049 |
 
-Every quote sits in `src/facts.ts` with its division, section and clause. To check them all:
+Every quote sits in `src/jobs/tittle/facts.ts` with its division, section and clause. To check them all:
 
 ```bash
 pdftotext -layout standard-specification-manual-2026.pdf spec.txt
@@ -22,7 +22,7 @@ pdftotext -layout ans-drivers-smp-over-weight-moves.pdf permit.txt
 ```
 
 ```bash
-node --experimental-strip-types tools/quotes.mjs spec.txt permit.txt
+node --experimental-strip-types tools/quotes.mjs spec=spec.txt permit=permit.txt
 ```
 
 Things to know about them:
@@ -61,7 +61,7 @@ Things to know about them:
 
 ## What's made up or simplified
 
-The game's own list is `MADE_UP` in `src/facts.ts`, and a player can read it from the title screen and the last page. In more detail:
+The game's own list is `MADE_UP` in `src/jobs/tittle/facts.ts`, and a player can read it from the title screen and the last page. In more detail:
 
 - **People.** The player, crew, Engineer, inspector and other bidders.
 - **Money and time.** Every price, day, chance of being caught and late charge. The real total weight of 61,000 kg is split into invented parts.

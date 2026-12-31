@@ -1,36 +1,44 @@
-// Plays the game without a picture. Each player is a set of answers; the default is the careful one.
-import { Sim, STILL } from '../src/sim.ts';
-export const CAREFUL = { crane: 'strip', footing: 'clean', cage: 'site', short: 'wait', notice: 'give', honeycomb: 'call', voids: 'call', backfill: 'layers', rock: 'full', chairs: 'close',
-  date: s => s.options.some(o => o.id === 'give') ? 'give' : 'approval',
-  cover: s => 'c' + Math.min(3, Math.max(need(s.forecast) + 1, s.approved ? 3 : 0)), cure: 'seven', certificate: 'tell' };
-const need = low => low < -5 ? 3 : low < 0 ? 2 : low < 5 ? 1 : 0;
-export const need_ = need;
-export const RUSHED = { crane: 'drive', footing: 'mud', cage: 'ready', short: 'call', notice: 'now', honeycomb: 'patch', voids: 'patch', backfill: 'dump', rock: 'short', chairs: 'wide',
-  date: s => s.options.some(o => o.id === 'now') ? 'now' : 'approval', cover: s => s.options[0].id, cure: 'three', certificate: 'sign' };
-/** hands: 1 does the hands-on jobs well, 0 touches nothing, -1 drops the steel wherever it is. */
-export function input(s, hands = 1) {
-  const k = s.task;
-  if (!k || !hands) return STILL;
-  if (k.kind === 'cross') return { side: 0, hold: true, at: null };
-  if (k.kind === 'pour') { const at = ((k.conc % k.cols) - 1) / k.cols; return hands > 0 ? { side: 0, hold: true, at: k.where === 'deck' ? at : (k.conc % k.cols) < 1.5 ? .95 : at + .06 } : STILL; }
-  if (k.kind === 'lift') { const d = k.seat - k.tip; return hands > 0 ? { side: Math.abs(d) < .8 ? 0 : Math.sign(d) * Math.min(1, Math.abs(d) / 2), hold: k.over && Math.abs(k.tipV) < .4 || k.y < .5 && k.over, at: null } : { side: 0, hold: true, at: null }; }
-  return STILL;
-}
-export function turn(s, player, hands) {
-  if (s.mode === 'choice') { const a = player[s.choice]; s.choose(typeof a === 'function' ? a(s) : a); }
+// Plays any job without a picture. Each job has a file in test/jobs, named for its folder in src/jobs, that says how:
+//   careful, rushed  an answer for every choice: an option's id, or a function of the game that gives one
+//   bid              what goes in on the desk
+//   hand(s, hands)   the input for the hands-on job in progress. hands: 1 does it well, .5 leaves gaps, 0 touches nothing, -1 is clumsy.
+//                    It may call s.tap(). tools/shots.mjs runs it inside the page, so it can use nothing but what it is given.
+//   press(k, keys)   the same for a real finger or keyboard, from the job as plain data: { hold: 'left' }, { at: [u] or [u, v] }
+//                    to keep pointing at a spot, { tap: [u] or [u, v] } for a spot, { tap: 'id' } for a button, or {}. far: true if there's
+//                    a long way to steer.
+//   tasks            every hands-on job a careful player meets, as kind or kind-where
+//   look             a page of the folder, and what a sharp reader has to be able to find there
+//   hints            what nobody may say above Apprentice (never), and until when (before)
+//   leans            false if no job that ends in a card is worked by holding Space. The keyboard test leans on it to see that the card stays up.
+//   names            sha256 of a word, in lower case, that would name a real contractor
+import { readdirSync } from 'node:fs';
+import { JOBS } from '../src/board.ts';
+import { STILL } from '../src/engine/sim.ts';
+
+const here = new URL('./jobs/', import.meta.url), files = readdirSync(here).filter(f => /^[a-z0-9-]+\.mjs$/.test(f));
+/** Every player's file, by job. */
+export const PLAYERS = Object.fromEntries(await Promise.all(files.map(async f => [f.slice(0, -4), await import(new URL(f, here).href)])));
+/** Every job in the game with the way to play it. */
+export const ALL = JOBS.map(job => { const how = PLAYERS[job.id]; if (!how) throw new Error(`test/jobs/${job.id}.mjs is missing, so nobody can play ${job.id}`); return { job, how }; });
+export const LEVELS = ['apprentice', 'foreman', 'low'];
+
+export function turn(s, player) {
+  if (s.mode === 'choice') { const a = player[s.choice], id = typeof a === 'function' ? a(s) : a; if (!s.options.some(o => o.id === id)) throw new Error(`the player answers ${id} to ${s.choice}, which offers ${s.options.map(o => o.id)}`); s.choose(id); }
   else if (s.mode === 'letting' || s.mode === 'card' || s.mode === 'winter' || s.mode === 'beat') s.go();
-  else if (hands && s.mode === 'task' && s.task?.kind === 'bars') s.bar();
 }
-export function play({ level = 'foreman', seed = 1, bid = { way: 'strip', cold: 0, spare: 1, margin: 5 }, player = {}, hands = 1, cheap = true, watch } = {}) {
-  const s = new Sim(), p = { ...CAREFUL, ...player };
+/** One whole game. cheap: win the job whatever the price, to test what comes after. watch(s, at) sees every step as it starts. */
+export function play({ job, how }, { level = 'foreman', seed = 1, bid = how.bid, player = {}, hands = 1, cheap = true, watch } = {}) {
+  const s = job.rules(), p = { ...how.careful, ...player };
   s.begin(level, seed); s.submit(bid);
-  if (cheap) for (const b of s.bids) if (b.who) b.amount += 400_000;      // Win the job whatever the price, to test what comes after.
+  if (cheap) for (const b of s.bids) if (b.who) b.amount += 400_000;
   let steps = 0; const seen = [];
   while (s.mode !== 'end' && s.mode !== 'lost') {
     if (++steps > 400_000) throw new Error(`stuck in ${s.mode} ${s.choice ?? s.card ?? ''}`);
     const at = s.mode + ':' + (s.choice ?? s.beat?.what ?? s.card ?? '') + (s.task?.kind ?? '');
     if (seen.at(-1) !== at) { seen.push(at); watch?.(s, at); }
-    turn(s, p, hands); s.step(1/30, input(s, hands));
+    turn(s, p); s.step(1 / 30, s.mode === 'task' ? how.hand(s, hands) : STILL);
   }
   return { s, seen, steps };
 }
+/** A player who picks anything. */
+export const anything = (how, r) => Object.fromEntries(Object.keys(how.careful).map(k => [k, s => s.options[Math.floor(r() * s.options.length)].id]));

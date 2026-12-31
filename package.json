@@ -8,10 +8,9 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test:rules": "node --experimental-strip-types test/sim.test.mjs",
-    "test:words": "node --experimental-strip-types test/words.test.mjs",
-    "test:browser": "node test/play.mjs",
-    "test": "npm run typecheck && npm run test:rules && npm run build && npm run test:words"
+    "test:rules": "node test/all.mjs",
+    "test:browser": "node --experimental-strip-types test/play.mjs",
+    "test": "npm run typecheck && npm run build && npm run test:rules"
   },
   "dependencies": { "three": "0.170.0" },
   "devDependencies": { "@types/three": "0.170.0", "esbuild": "0.28.2", "playwright-core": "1.66.1", "typescript": "5.6.3" }

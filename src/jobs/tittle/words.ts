@@ -1,46 +1,23 @@
-import type { ClauseId } from './facts.ts';
-import { DAILY, DEFECTS, LIMIT, RIG, RIG_ALL, dateOf, type ChoiceId, type DefectId, type Ending, type Level, type Sim } from './sim.ts';
+import type { Card, Choice, Paper, TaskLive, TaskWords, Words } from '../../engine/job.ts';
+import { book, conditions, lines, lows, rule, teaching } from '../../engine/paper.ts';
+import { clamp, type Level } from '../../engine/sim.ts';
+import { DIARY as COMMON, STAMP, date, days, kg, list, money, saved, traced } from '../../engine/words.ts';
+import { CLAUSES, PERMIT_NAME, PERMIT_ORDER, SPEC_ORDER, facts } from './facts.ts';
+import { DAILY, DEFECTS, LIMIT, LOWS, NOV15, RIG, RIG_ALL, closed, type ChoiceId, type CraneWay, type DefectId, type Ending, type Tittle } from './sim.ts';
+export { kg, saved };
 
-// Nearly every word a player sees is in this file or facts.ts.
-export const TITLE = 'Low Bidder';
-export const TAG = 'Win the job. Then build it.';
-export const PLACE = 'Tittle Bridge, near Canso, Nova Scotia';
-export const SIMPLE = 'A teaching version. Real rules, made-up prices.';
-
-const NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const date = (day: number) => { const d = dateOf(day); return `${d.date} ${NAMES[d.month - 1]}`; };
-export const shortDate = (day: number) => { const d = dateOf(day); return `${d.date} ${NAMES[d.month - 1].slice(0, 3)}`; };
-export const money = (n: number) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n / 100) * 100).toLocaleString('en-CA');
-export const kg = (n: number) => n.toLocaleString('en-CA') + ' kg';
-export const days = (n: number) => n === 1 ? '1 day' : `${n} days`;
-
-export const LEVEL: Record<Level, { name: string; note: string }> = {
-  apprentice: { name: 'Apprentice', note: 'An early start. Your foreman speaks up. The inspector sees nearly everything.' },
-  foreman: { name: 'Foreman', note: 'A later start. Nobody warns you. The inspector has other jobs too.' },
-  low: { name: 'Low bidder', note: 'A short season and thin bids. The inspector is stretched over the whole county.' },
-};
-
+// Nearly every word a player meets at Tittle Bridge is in this file or facts.ts. What every job shares is in engine/words.ts.
 // ------------------------------------------------------------------ the desk
-export const DESK = {
-  title: 'The bid', sub: 'Lowest price wins. Then you have to build it for that.',
-  work: 'The work', workNote: 'Your estimator priced the footings, abutments, steel, deck, rails and taking down the old truss.',
-  crane: 'Getting the crane to the island', cold: 'Winter work', spare: 'Spare money', margin: 'Profit',
-  ways: { drive: ['Drive it over', 'Your estimator’s pick'], strip: ['Take it apart', 'Three trips'], barge: ['Barge it', 'Wait on the tide'], rent: ['Rent a bigger one', 'Reach from this side'] },
-  colds: ['None', 'Tarps and blankets', 'Heated housing'], spares: ['None', '3%', '6%'],
-  total: 'Your price', send: 'Put the bid in', papers: 'Read the paperwork',
-};
-export const LETTING = { title: 'The bids are opened', you: 'You', other: (n: number) => 'Bidder ' + 'BCDE'[n - 1],
-  won: (left: string) => `You’re the low bidder. You left ${left} on the table.`, wonNote: 'That’s how far you were under the next price. Nobody gives it back.',
-  lost: (by: string) => `You lost it by ${by}.`, lostNote: 'No bridge for you, and no bridge to lose money on.', sign: 'Sign the contract', again: 'Bid again' };
+const WAY_WORDS: Record<CraneWay, [string, string]> = { drive: ['Drive it over', 'Your estimator’s pick'], strip: ['Take it apart', 'Three trips'], barge: ['Barge it', 'Wait on the tide'], rent: ['Rent a bigger one', 'Reach from this side'] };
+const desk: Words['desk'] = { work: 'Your estimator priced the footings, abutments, steel, deck, rails and taking down the old truss.', rows: {
+  way: { title: 'Getting the crane to the island', two: true, options: WAY_WORDS }, cold: { title: 'Winter work', options: { 0: ['None'], 1: ['Tarps and blankets'], 2: ['Heated housing'] } } } };
 
-export interface Paper { id: string; tab: string; title: string }
 export const PAPERS: Paper[] = [
   { id: 'job', tab: 'The job', title: 'Invitation to tender' }, { id: 'bridge', tab: 'Old bridge', title: 'The bridge that’s there now' },
   { id: 'rig', tab: 'Your crane', title: 'Float ticket' }, { id: 'permit', tab: 'Move permit', title: 'Special move permit: conditions' },
   { id: 'spec', tab: 'Spec book', title: 'The rules you bid on' }, { id: 'weather', tab: 'Weather', title: 'How cold the nights get' },
 ];
-export const TEACHING = 'A teaching copy made for this game. Not a government document.';
-export const jobLines = (s: Sim) => [
+export const jobLines = (s: Tittle) => [
   ['Build', 'A new one-lane bridge beside the old one. Open it. Then take the old one down.'], ['Steel', 'Supplied by the province. You put it up.'],
   ['You supply', 'Everything else: footings, abutments, deck, rails, approaches, rock.'], ['Set-up yard', 'On the island side. The far abutment and all the steel lifts are worked from there.'],
   ['Start', date(s.start)], ['Finish by', `${date(s.due)}. After that, late charges are $1,500 a day.`],
@@ -51,10 +28,8 @@ export const rigLines = (level: Level): [string, string][] => [['Truck and float
   ...(level === 'apprentice' ? [['All up', kg(RIG_ALL)] as [string, string]] : [])];
 
 // ------------------------------------------------------------------ choices
-export interface Card { title: string; text: string; who?: 'foreman' | 'engineer' | 'province'; spec?: ClauseId }
-export interface Choice extends Card { warn?: string; options: Record<string, [string, string]> }
-const night = (s: Sim) => `The coldest night this week is forecast at ${String(s.forecast).replace('-', '−')}°C.`;
-export function choice(s: Sim, id: ChoiceId): Choice {
+const night = (s: Tittle) => `The coldest night this week is forecast at ${String(s.forecast).replace('-', '−')}°C.`;
+export function choice(s: Tittle, id: ChoiceId): Choice {
   const honey = 'The bad patch is on the side that gets buried.';
   switch (id) {
     case 'crane': return { title: 'The crane is on the wrong side', text: 'It’s sitting on its float on the mainland. The yard is on the island. There is one road over.',
@@ -88,16 +63,15 @@ export function choice(s: Sim, id: ChoiceId): Choice {
       warn: 'Forecasts miss. Cover for a colder night than they’re calling for.', options: { c0: ['Nothing', 'It’ll be fine'], c1: ['Tarps', 'For nights below 5°C'], c2: ['Insulation and tarps', 'For nights below 0°C'], c3: ['A heated housing', 'For nights below −5°C'] } };
     case 'cure': return { title: 'Seven wet days', text: 'The new deck has to stay wet for a week. That’s wet burlap, a hose, and somebody here on Sunday. The inspector goes home on Friday.', spec: 'cure',
       warn: 'A week. It’s only water.', options: { seven: ['Keep it wet for seven days', 'Pay the weekend'], three: ['Pull the burlap after three', 'It’s hard enough to walk on'] } };
-    case 'certificate': return { title: 'The final certificate', text: `The Engineer is ready to sign. You know about ${s.defects.filter(d => d.state === 'hidden').length === 1 ? 'one thing they don’t' : 'some things they don’t'}: ${list(s.defects.filter(d => d.state === 'hidden').map(d => KNOWN[d.id]))}.`, spec: 'missed',
+    case 'certificate': return { title: 'The final certificate', text: `The Engineer is ready to sign. You know about ${s.defects.filter(d => d.state === 'hidden').length === 1 ? 'one thing they don’t' : 'some things they don’t'}: ${list(s.defects.filter(d => d.state === 'hidden').map(d => KNOWN[d.id as DefectId]))}.`, spec: 'missed',
       warn: 'You know what I’d do.', options: { tell: ['Walk the job and show them', 'Fix it now, on your money'], sign: ['Say nothing and sign', 'It might hold'] } };
   }
 }
-const list = (a: string[]) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 export const KNOWN: Record<DefectId, string> = { footing: 'mud under the footings', honeycomb: 'the patched wall', backfill: 'loose fill behind the walls', rock: 'missing rock below the water', chairs: 'bars that sagged', voids: 'the patch under the deck', cold: 'a deck that froze', cure: 'a deck that dried too soon' };
 
 // ------------------------------------------------------------------ cards
-const did = (s: Sim, ...what: string[]) => s.diary.some(e => what.includes(e.what));
-export function card(s: Sim, id: string): Card {
+const did = (s: Tittle, ...what: string[]) => s.diary.some(e => what.includes(e.what));
+export function card(s: Tittle, id: string): Card {
   const c: Record<string, Card> = {
     letter: { who: 'engineer', title: 'The answer comes back', text: `“The most that bridge may carry is ${kg(LIMIT)}. Your ticket adds up to ${kg(RIG_ALL)}. Your move permit isn’t valid on a steel truss there either. See condition 307. Please don’t take the rig across in one piece.”`, spec: 'p307' },
     across: { title: 'All three loads are over', text: `The heaviest was ${kg(RIG.float + RIG.body)}, under the limit. The crew put the crane back together in the yard. The old bridge is still carrying the island’s only road.` },
@@ -138,13 +112,9 @@ export function card(s: Sim, id: string): Card {
   };
   return c[id] ?? { title: id, text: '' };
 }
-export const WHO = { foreman: 'Your foreman', engineer: 'The Engineer', province: 'The province' };
 
 // ------------------------------------------------------------------ the winter, and tracing it back
-export const WINTER = { title: 'The first winter', none: 'Snow, salt, tide and trucks. The bridge just stands there and does its job.', some: 'You signed. Now the bridge has a winter to get through.', next: 'Let the winter work on it', years: 'Let the years work on it', watch: 'You’re under warranty for a year, and for two more because it’s a new bridge.', last: 'See how it came out' };
-/** A date after the certificate, and how long after. */
-export const later = (day: number, from: number) => { const n = Math.floor((day - from) / 365); return date(day) + (n > 1 ? `, ${n} years later` : n ? ', a year later' : ''); };
-export const afterYears = (day: number, from: number) => `+${Math.floor((day - from) / 365)} yr`;
+export const WINTER = { title: 'The first winter', none: 'Snow, salt, tide and trucks. The bridge just stands there and does its job.', some: 'You signed. Now the bridge has a winter to get through.', watch: 'You’re under warranty for a year, and for two more because it’s a new bridge.' };
 export const SHOWS: Record<DefectId, { title: string; text: string; cause: string }> = {
   backfill: { title: 'A bump at the end of the bridge', text: 'The road behind the abutment has sunk. Every car hits it.', cause: 'the fill was dumped in and only packed on top' },
   cold: { title: 'The deck is crumbling', text: 'The top of the slab comes up in flakes, and test cores come back weak.', cause: 'the new deck froze' },
@@ -155,9 +125,8 @@ export const SHOWS: Record<DefectId, { title: string; text: string; cause: strin
   rock: { title: 'The sea got in behind it', text: 'A spring storm washed out the bank below the waterline, where the rock stopped.', cause: 'the armour rock ended at low tide' },
   footing: { title: 'The abutment is tipping', text: 'It never sat on rock. The mud under it has given way, and now the wall leans.', cause: 'the footing was poured on mud' },
 };
-export const trace = (day: number, id: DefectId) => `Traced back to ${date(day)}, when ${SHOWS[id].cause}.`;
+export const trace = (day: number, id: DefectId) => traced(day, SHOWS[id].cause);
 export const billed = (n: number, d: DefectId, size: number) => n ? `It’s inside the warranty, so it’s yours to fix: ${money(n)}.` : `The warranty ran out at three years, so no bill comes to you. The province pays about ${money(DEFECTS[d].later * size)}, and the island drives on it until then.`;
-export const saved = (n: number) => `You saved ${money(n)} that day.`;
 
 // ------------------------------------------------------------------ the reckoning
 export const ENDINGS: Record<Ending, { title: string; text: string }> = {
@@ -170,7 +139,7 @@ export const ENDINGS: Record<Ending, { title: string; text: string }> = {
   fine: { title: 'It’ll do', text: 'You were caught, or you owned up, and you put it right. The bridge the island got is a sound one.' },
 };
 /** The same endings, told truly for how this job went. */
-export function ending(s: Sim, e: Ending) {
+export function ending(s: Tittle, e: Ending) {
   const base = ENDINGS[e], redone = s.caught > 0 || s.defects.some(d => d.state === 'fixed'), twice = s.diary.filter(d => d.kind === 'caught' || d.what === 'tell').reduce((n, d) => n + d.cost + d.days * DAILY, 0);
   if (e === 'crane' && s.asked) return { ...base, text: 'The Engineer told you in writing what the bridge could carry. You drove it on anyway. The island lost its road for eight days.' };
   if (e === 'poorer' && twice >= -s.left) return { ...base, text: 'The bridge is sound. Doing things twice, and the days it took, is what ate the money.' };
@@ -179,16 +148,14 @@ export function ending(s: Sim, e: Ending) {
   if (e === 'fine' && !redone && s.thin) return { ...base, text: 'You put less over the deck than the rule asks for, and the frost stayed away. The bridge is sound, and you’re the only one who knows that was luck.' };
   return base;
 }
-export const SCORE = { books: 'The books', bridge: 'The bridge', island: 'The island', profit: 'Profit', loss: 'Loss', diary: 'How it went', account: 'The account', again: 'Bid again', real: 'What really happened', madeup: 'What’s made up' };
-export const DIARY: Record<string, string> = {
-  award: 'You signed the contract.', setup: 'Moved in', dig: 'Dug the mainland footing', ask: 'You asked the Engineer about the crane.', drive: 'You drove the whole rig onto the old bridge.', fell: 'The old bridge fell.', strip: 'You took the crane apart and brought it over in three loads.',
+export const DIARY: Record<string, string> = { ...COMMON,
+  setup: 'Moved in', dig: 'Dug the mainland footing', ask: 'You asked the Engineer about the crane.', drive: 'You drove the whole rig onto the old bridge.', fell: 'The old bridge fell.', strip: 'You took the crane apart and brought it over in three loads.',
   barge: 'You barged the crane over.', rent: 'You rented a bigger crane.', causeway: 'Work began on a temporary causeway. The island had its road back in eight days.', salvage: 'You got the bridge and the crane out of the water.', clean: 'You cleaned the footing to rock.', footing: 'Poured the footing', mud: 'You poured the footing on mud.', 'mud!': 'The mud was found. You did the footing again.',
   cage: 'Tied the abutment bars on site', ready: 'You ordered the bars ready-tied.', wait: 'You waited for the last four bars.', call: 'You called the inspection four bars short.', 'bars!': 'Four bars were missing. Nothing got poured.', notice: 'You gave a day’s notice before a pour.', nonotice: 'You gave no notice before a pour.', 'nonotice!': 'You drilled cores to prove a pour nobody saw.',
   pour: 'Poured the mainland abutment.', honeycall: 'You showed the Engineer the holes in the wall.', honeypatch: 'You patched the wall and buried it.', 'honeypatch!': 'The patch was found and cut out.', island: 'Built the island abutment', layers: 'You packed the fill in thin layers.', dump: 'You dumped the fill in.', 'dump!': 'The loose fill was found and dug out.',
   full: 'You placed the armour rock down to the toe.', shortrock: 'You stopped the armour rock at low tide.', 'shortrock!': 'The missing rock was found. You finished it.', storm: 'A storm cost you three days.', stormrock: 'A storm got in where the rock stops short.', steel: 'Set up for the steel', knocks: 'You knocked the steel on the way down.', levels: 'Steel levels checked', forms: 'Built the deck forms',
   close: 'You set the chairs close together.', wide: 'You spread the chairs out.', 'wide!': 'The mat dipped. You added more chairs.', approval: 'You got the winter pour approved in writing.', spring: 'You shut down until spring.', anyway: 'You sent for concrete with no approval.', 'anyway!': 'The trucks were turned back at the gate.', cover0: 'You left the new deck uncovered.', cover1: 'You covered the new deck with tarps.', cover2: 'You covered the new deck with insulation and tarps.', cover3: 'You built a heated housing over the deck.', 'cover!': 'The Engineer stopped the pour for want of protection.',
   deck: 'Poured the deck.', voidcall: 'You showed the Engineer the holes under the deck.', voidpatch: 'You patched the underside of the deck.', 'voidpatch!': 'The patch under the deck was found and cut out.', seven: 'You kept the deck wet for seven days.', three: 'You pulled the burlap after three days.', 'three!': 'The deck was found dry. The week started over.', rails: 'Rails and approaches', truss: 'Took down the old truss', uncauseway: 'Took out the causeway',
-  tell: 'You showed the Engineer what you’d hidden, and fixed it.', sign: 'You signed and said nothing.', late: 'Late charges', certificate: 'The final certificate was signed.',
 };
 export const diaryLine = (what: string) => what.startsWith('show-') ? SHOWS[what.slice(5) as DefectId].title + '.' : DIARY[what] ?? what;
 /** What the picture is doing while the days go by. */
@@ -206,5 +173,47 @@ export const TASKS = {
   deck: { title: 'Pour the deck', how: 'Follow the fresh concrete along. Miss a spot and it stays full of holes.', button: 'Vibrate' },
   lift: { title: 'Set the steel', how: 'Steer it over its gap, let it settle, then lower', button: 'Lower' },
 };
-export const HUD = { left: 'Left to spend', profit: 'Likely profit', loss: 'Likely loss', closed: 'Closed season', papers: 'Paperwork', close: 'Close', go: 'Carry on', skip: 'Skip ahead', sound: 'Sound' };
-export const START = { play: 'Look at the job', pick: 'How hard?', about: 'What’s real, what’s made up' };
+/** The panel for the job in hand: its words, its buttons, and what it says as it goes. */
+function task(k: NonNullable<Tittle['task']>): TaskWords {
+  const W = k.kind === 'bars' ? k.where === 'deck' ? TASKS.deckbars : TASKS.bars : k.kind === 'pour' ? k.where === 'deck' ? TASKS.deck : TASKS.pour : TASKS[k.kind];
+  const label = W.button, keys: TaskWords['keys'] = k.kind === 'pour' ? [] : k.kind === 'bars' ? [{ act: 'tap', label }] : k.kind === 'cross' ? [{ act: 'hold', label }] : [{ act: 'left', label: '←', say: 'Left', side: true }, { act: 'hold', label }, { act: 'right', label: '→', say: 'Right', side: true }];
+  return { title: W.title, how: W.how, keys, meter: k.kind !== 'lift' };
+}
+function live(k: NonNullable<Tittle['task']>): TaskLive {
+  const { how } = task(k);
+  if (k.kind === 'cross') return { f: clamp((k.x + 31) / 62, 0, 1), poor: false, text: k.loads.length < 2 ? how : k.load ? `Load ${Math.min(k.load + 1, k.loads.length)} of ${k.loads.length} is following you over.` : 'The first of three loads. Hold to drive.' };
+  if (k.kind === 'bars') return { f: k.count / k.placed.length, poor: false, text: `${k.count} of ${k.placed.length} ${k.where === 'deck' ? 'mats' : 'bars'}. ${how}.` };
+  if (k.kind === 'pour') { const done = Math.floor(Math.min(k.conc, k.total)), good = k.vib.slice(0, done).filter(v => v >= 1).length, share = done > 4 ? good / done : 1, poor = share < .8; return { f: k.conc / k.total, poor, text: done <= 4 ? how : `${Math.round(share * 100)}% of it worked so far. ${poor ? 'Go back over the rough spots.' : k.where === 'deck' ? 'Stay with it.' : 'Keep up with the pour.'}` }; }
+  return { f: 0, poor: false, text: k.rest > 0 ? k.n < 3 ? 'Down. Next piece coming.' : 'That’s all three.' : k.hop > 0 ? 'Not over its gap yet. Up it goes.' : k.over ? 'Over its gap. Lower away.' : Math.abs(k.tip - k.seat) < 1 ? 'Let it settle.' : `Piece ${k.n + 1} of 3. Go ${k.tip < k.seat ? 'right' : 'left'}.` };
+}
+
+// ------------------------------------------------------------------ the folder
+function paper(s: Tittle, id: string) {
+  switch (id) {
+    case 'job': return lines(jobLines(s)) + rule(facts, 'award') + teaching;
+    case 'bridge': return lines(bridgeLines) + teaching;
+    case 'rig': return lines(rigLines(s.level)) + teaching;
+    case 'permit': return conditions(PERMIT_ORDER.map(c => CLAUSES[c]), `These are real: ${PERMIT_ORDER.length} of the nineteen weight conditions. ${PERMIT_NAME}.`) + teaching;
+    case 'spec': return book(SPEC_ORDER.map(c => CLAUSES[c]));
+    case 'weather': return `<p>The average low for each month, in °C. Below 5 you cover new concrete, below 0 you insulate it, and below −5 you build a heated housing over it. The rule goes by the coldest it may get, not the average.</p>${lows(LOWS)}<p class="quiet">Port Hawkesbury airport, 1991 to 2020, Environment and Climate Change Canada. That’s about 45 km from the site.</p>`;
+    default: return '';
+  }
+}
+
+const SIGNED = ['barsok', 'cover', 'approved', 'told'];
+export const words: Words<Tittle> = {
+  name: 'Tittle Bridge', trap: 'The crane on the wrong side', place: 'Tittle Bridge, near Canso, Nova Scotia', pitch: 'A new one-lane bridge to Durrell’s Island. Open it, then take the old one down.',
+  desk, lost: 'No bridge for you, and no bridge to lose money on.', papers: PAPERS, paper,
+  strip(s) {
+    const shut = closed(s.day), wait = NOV15 - s.today; if (s.site.deck >= 1) return { shut };
+    return { shut, cell: shut ? ['Closed season', 'to 15 April'] : wait > 0 && wait < 76 ? ['To 15 November', days(wait)] : undefined };
+  },
+  choice: (s, id) => choice(s, id as ChoiceId),
+  card: (s, id) => ({ ...card(s, id), stamp: id === 'orders' ? [STAMP.stop, true] : SIGNED.includes(id) ? [STAMP.yes, false] : undefined }),
+  doing: (s, b) => b.what === 'strip' && s.site.wall >= 1 ? DOING.strip2 : DOING[b.what],
+  task: (_s, k) => task(k as NonNullable<Tittle['task']>), live: (_s, k) => live(k as NonNullable<Tittle['task']>),
+  winter: WINTER, shows: SHOWS, billed: (_s, d) => billed(d.billed ?? 0, d.id as DefectId, d.size),
+  ending: (s, id) => ending(s, id as Ending),
+  marks(s) { const r = s.result!; return [{ title: 'The bridge', lines: [`${r.bridge}%`, 'sound'] }, { title: 'The island', lines: s.cut ? [days(s.cut), 'cut off'] : r.third > 97 ? ['Never', 'let down'] : ['Road', 'kept open'] }]; },
+  diary: (s, e) => e.what === 'drive' && !s.cut ? '' : diaryLine(e.what),
+};

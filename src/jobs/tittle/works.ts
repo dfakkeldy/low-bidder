@@ -1,10 +1,12 @@
 import * as T from 'three';
-import { C, Parts, group, many, pebble, randomSequence, snowy, type XYZ } from './art.ts';
-import { height } from './land.ts';
-import { BEAM, CAUSEWAY, DECK, HALF, NEW, ROAD, WALL, type XZ } from './places.ts';
-import { Lift, clamp, type Bars, type DefectId, type Pour, type Sim } from './sim.ts';
+import { C, Parts, group, many, pebble, randomSequence, snowy, type XYZ } from '../../engine/art.ts';
+import { cloth, housing, ribbon } from '../../engine/kit.ts';
+import { BEAM, CAUSEWAY, DECK, HALF, NEW, ROAD, WALL, height } from './map.ts';
+import { clamp } from '../../engine/sim.ts';
+import { ease } from '../../engine/stage.ts';
+import type { Bars, Lift, Pour } from '../../engine/tasks.ts';
+import { SEATS, type DefectId, type Tittle } from './sim.ts';
 
-const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const part = (n: number, a: number, b: number) => clamp((n - a) / (b - a), 0, 1);
 const ROWS = [WALL.base, 1.75, WALL.seat, 3.02, WALL.top];     // Heights of the four layers.
 const FACE = HALF - .5;                                        // The wall's face, towards the water.
@@ -86,7 +88,7 @@ export function works(scene: T.Scene) {
 
   // ---------------------------------------------------------------- the steel
   const towers = group(scene); for (const x of [-6.15, 6.15]) { for (const dx of [-.6, .6]) for (const z of [-2, 2]) p.bar(C.yellow, [x + dx, -3, NEW + z], [x + dx, BEAM.y - .2, NEW + z], .14); for (let k = 0; k < 4; k++) { const y = -2 + k * 1.2; for (const z of [-2, 2]) p.bar(0xb98a22, [x - .6, y, NEW + z], [x + .6, y + 1.1, NEW + z], .07); for (const dx of [-.6, .6]) p.bar(0xb98a22, [x + dx, y, NEW - 2], [x + dx, y + 1.1, NEW + 2], .07); } p.box(C.beamDark, [x, BEAM.y - .12, NEW], [1.6, .22, 5]); } p.make(towers);
-  const sections = Lift.SEATS.map(seat => { const g = group(scene, seat, BEAM.y, NEW), L = 12.22;
+  const sections = SEATS.map(seat => { const g = group(scene, seat, BEAM.y, NEW), L = 12.22;
     for (const z of [-1.75, 0, 1.75]) { p.box(C.beam, [0, .5, z], [L, .94, .05]).box(C.beam, [0, .03, z], [L, .06, .42]).box(C.beam, [0, .97, z], [L, .06, .36]); for (let k = -4; k <= 4; k++) p.box(C.beamDark, [k * 1.45, .5, z], [.05, .88, .3]); }
     for (const x of [-5.4, -1.8, 1.8, 5.4]) for (const z of [-.875, .875]) p.bar(C.beamDark, [x, .15, z - .85], [x, .85, z + .85], .08).bar(C.beamDark, [x, .85, z - .85], [x, .15, z + .85], .08);
     p.make(g, 'metal'); return g; });
@@ -99,21 +101,16 @@ export function works(scene: T.Scene) {
   const slab = many(scene, new T.BoxGeometry(1, 1, 1), 30), grit = many(scene, pebble, 30 * 16), gs = Array.from({ length: 480 }, () => [sr(), sr(), sr()]);
   const railGeo = new Parts(); for (const z of [-2.42, 2.42]) { railGeo.box(C.concrete, [0, .18, z], [L / 10, .36, .3]).box(C.steel, [0, .72, z], [L / 10, .1, .1]).box(C.steel, [0, 1.05, z], [L / 10, .1, .1]); for (const x of [-.92, .92]) railGeo.box(C.steel, [x, .7, z], [.1, .8, .12]); }
   const rails = many(scene, railGeo.geometry(), 10);
-  const cloth = (colour: number, y: number, lap: number, seed: number) => { const g = new T.PlaneGeometry(L + .6, 5.6 + lap, 60, 14), q = g.getAttribute('position'), n = randomSequence(seed); for (let i = 0; i < q.count; i++) { const z = q.getY(i), over = Math.max(0, Math.abs(z) - 2.62); q.setXYZ(i, q.getX(i), y + n() * .07 - over * 1.6, Math.sign(z) * Math.min(Math.abs(z), 2.72)); } g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: colour, roughness: .8, side: T.DoubleSide, flatShading: true })); m.position.set(0, DECK.y + DECK.thick, NEW); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
-  const burlap = cloth(C.burlap, .05, 0, 1), tarp = cloth(C.tarp, .24, 1.2, 2), blanket = cloth(C.blanket, .14, .6, 3);
-  const tent = group(scene, 0, DECK.y - .2, NEW); { const g = new T.CylinderGeometry(3.1, 3.1, L + 1.4, 20, 1, true, 0, Math.PI); g.rotateZ(Math.PI / 2); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xf4f5f2, roughness: .6, side: T.DoubleSide, transparent: true, opacity: .8, emissive: 0xffa040, emissiveIntensity: .12 })); m.rotation.x = 0; m.castShadow = true; tent.add(m); for (let k = 0; k <= 9; k++) { const x = -HALF - .6 + k * (L + 1.2) / 9; let was: XYZ = [x, 0, -3.12]; for (let a = 1; a <= 10; a++) { const t = a / 10 * Math.PI, q: XYZ = [x, Math.sin(t) * 3.12, -Math.cos(t) * 3.12]; p.tube(C.steel, was, q, .04, .04, 5); was = q; } } for (const x of [-12, 0, 12]) p.box(C.red, [x, .8, 3.5], [1.1, .9, .8]).tube(C.yellow, [x, .8, 3.1], [x, .9, 2.6], .28, .28, 10); p.make(tent); }
+  const top: XYZ = [0, DECK.y + DECK.thick, NEW];
+  const burlap = cloth(scene, L, C.burlap, top, .05, 0, 1), tarp = cloth(scene, L, C.tarp, top, .24, 1.2, 2), blanket = cloth(scene, L, C.blanket, top, .14, .6, 3);
+  const tent = housing(scene, L, [0, DECK.y - .2, NEW]);
 
   // ---------------------------------------------------------------- roads that come and go
-  const ribbon = (line: XZ[], wide: number, colour: number, level: (x: number, z: number, u: number) => number) => {
-    const q = new Parts(), pts: XZ[] = []; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } pts.push(line.at(-1)!);
-    let was: [XYZ, XYZ] | null = null;
-    pts.forEach((c, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l * wide / 2, nz = dx / l * wide / 2, y = level(c[0], c[1], i / (pts.length - 1)); const now: [XYZ, XYZ] = [[c[0] - nx, y, c[1] - nz], [c[0] + nx, y, c[1] + nz]]; if (was) q.quad(colour, was[0], was[1], now[1], now[0]); was = now; });
-    return q; };
-  const approach = group(scene), top = (x: number, z: number, u: number) => ROAD + .02 + (Math.max(height(x, z) + .12, ROAD - .3) - ROAD) * ease((u - .45) / .55);
-  ribbon([[-HALF, NEW], [-27, NEW], [-36, 8.6], [-46, 7.2]], 4.6, C.asphalt, top).make(approach); ribbon([[HALF, NEW], [25, NEW], [29.8, 11.5]], 4.6, C.asphalt, top).make(approach);
+  const approach = group(scene), climb = (x: number, z: number, u: number) => ROAD + .02 + (Math.max(height(x, z) + .12, ROAD - .3) - ROAD) * ease((u - .45) / .55);
+  ribbon([[-HALF, NEW], [-27, NEW], [-36, 8.6], [-46, 7.2]], 4.6, C.asphalt, climb).make(approach); ribbon([[HALF, NEW], [25, NEW], [29.8, 11.5]], 4.6, C.asphalt, climb).make(approach);
   const cause = group(scene, 0, -3.2, 0); p.bank(C.gravelDark, -21, 23, CAUSEWAY - 2.6, CAUSEWAY + 2.6, 5.7, 0, { x0: 2, x1: 2, z: 6.5 }).box(C.gravel, [1, 5.72, CAUSEWAY], [43.6, .06, 5]); for (let k = 0; k < 13; k++) for (const z of [-2.35, 2.35]) p.box(C.concrete, [-18.5 + k * 3.25, 6.05, CAUSEWAY + z], [3.1, .7, .28]).box(C.concrete, [-18.5 + k * 3.25, 5.82, CAUSEWAY + z], [3.1, .24, .5]); p.make(cause);
-  const detour = group(scene); const lie = (x: number, z: number, u: number) => Math.max(height(x, z) + .14, 2.55 * (1 - Math.abs(u * 2 - 1)));
-  ribbon([[-42, 4.8], [-32, -3], [-26, -11], [-20, CAUSEWAY]], 4.4, C.gravel, (x, z) => Math.max(height(x, z) + .14, 2.5)).make(detour); ribbon([[21, CAUSEWAY], [31, -12], [44, -4], [50, -3]], 4.4, C.gravel, (x, z) => Math.max(height(x, z) + .14, 2.5)).make(detour); void lie;
+  const detour = group(scene);
+  ribbon([[-42, 4.8], [-32, -3], [-26, -11], [-20, CAUSEWAY]], 4.4, C.gravel, (x, z) => Math.max(height(x, z) + .14, 2.5)).make(detour); ribbon([[21, CAUSEWAY], [31, -12], [44, -4], [50, -3]], 4.4, C.gravel, (x, z) => Math.max(height(x, z) + .14, 2.5)).make(detour);
 
   // ---------------------------------------------------------------- what the winter finds. Each mark sits where its fault is.
   const marks = {} as Record<DefectId, T.Group>, mr = randomSequence(91);
@@ -138,7 +135,7 @@ export function works(scene: T.Scene) {
     /** The middle of the worst stretch of deck, for the camera. */
     gap() { const bad = holesDeck.flatMap((v, i) => v < 1 ? [i] : []); return bad.length ? -HALF + (bad[bad.length >> 1] + .5) * L / 30 : 0; },
     /** Draw the works exactly as the rules say they stand. */
-    draw(s: Sim, dt: number, time: number) {
+    draw(s: Tittle, dt: number) {
       const w = s.site, k = s.task, bar = k?.kind === 'bars' ? k as Bars : null, pour = k?.kind === 'pour' ? k as Pour : null, lift = k?.kind === 'lift' ? k as Lift : null;
       // The old bridge.
       fall = w.fallen ? Math.min(1, fall + dt / 1.5) : 0;
@@ -176,7 +173,7 @@ export function works(scene: T.Scene) {
       // Steel.
       towers.visible = w.towers > .02; towers.position.y = -(1 - ease(w.towers)) * 5;
       const set = lift ? lift.n : w.deckForms > 0 || s.diary.some(d => d.what === 'levels') || s.beat?.what === 'levels' || (['knocks', 'lifted'].includes(s.card)) ? 3 : 0;
-      for (let i = 0; i < 3; i++) { const slot = lift ? lift.from > 0 ? i : 2 - i : i, g = sections[slot], hanging = lift && i === lift.n && lift.rest <= 0; g.visible = i < set || !!hanging; g.position.set(hanging ? lift!.x : Lift.SEATS[slot], BEAM.y + (hanging ? lift!.y : 0), NEW); g.rotation.z = hanging ? clamp(lift!.sway * .05, -.06, .06) : 0; }
+      for (let i = 0; i < 3; i++) { const slot = lift ? lift.from > 0 ? i : 2 - i : i, g = sections[slot], hanging = lift && i === lift.n && lift.rest <= 0; g.visible = i < set || !!hanging; g.position.set(hanging ? lift!.x : SEATS[slot], BEAM.y + (hanging ? lift!.y : 0), NEW); g.rotation.z = hanging ? clamp(lift!.sway * .05, -.06, .06) : 0; }
       // Deck.
       const forms = s.site.deck >= 1 && !pour && s.card !== 'decksmooth' ? 0 : w.deckForms * 10;
       for (let i = 0; i < 10; i++) { const on = clamp(forms - i, 0, 1); deckForms.put(i, [-HALF + (i + .5) * L / 10, DECK.y + (1 - ease(on)) * 2, NEW], on > 0 ? 1 : .0001); } deckForms.done(); deckForms.mesh.visible = forms > 0;
@@ -197,7 +194,7 @@ export function works(scene: T.Scene) {
       for (const d of Object.keys(marks) as DefectId[]) marks[d].visible = s.defects.some(x => x.id === d && x.state === 'showed' && (x === s.showing || !x.billed));      // Yours to fix means fixed by the next time you look.
       const open = under || s.defects.some(d => d.id === 'voids' && d.state !== 'fixed'), filled = /^voidpatch/.test(s.beat?.what ?? s.card) || !under; gaps.mesh.visible = open && w.deck >= 1;
       if (gaps.mesh.visible) { for (let i = 0; i < 150; i++) { const [a, b, d] = gapAt[i], cell = Math.floor(i / 5), size = holesDeck[cell] < 1 ? .16 + d * .2 : .0001, edge = i % 5 < 3; gaps.put(i, [-HALF + (cell + a) * L / 30, edge ? DECK.y + .02 + b * .1 : DECK.y - .005, edge ? NEW + DECK.width / 2 : NEW + 1.95 + b * .5], size < .01 ? size : edge ? [size, size * .5, .035] : [size, .03, size], [0, edge ? 0 : a * 6, edge ? (a - .5) * .5 : 0], filled ? 0xc2beb0 : i % 4 ? 0x3d3933 : 0x6f6a5f); } gaps.done(); }
-      const lean = marks.footing.visible ? -.05 : 0; for (const o of [main.g, cells.mesh, stones.mesh, marks.footing, marks.honeycomb]) tilt(o, lean); void time;
+      const lean = marks.footing.visible ? -.05 : 0; for (const o of [main.g, cells.mesh, stones.mesh, marks.footing, marks.honeycomb]) tilt(o, lean);
     },
   };
 }
