@@ -58,7 +58,7 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 
 ## Night, seasons and tides
 
-All of these are off until a job asks, and cost nothing when they're off. They were tried together on one site: 480,000 triangles against level 1's 400,000, 75 draws by day and 87 by night, and no slower at night.
+All of these are off until a job asks, and cost nothing when they're off. They were tried together on one site: 480,000 triangles against level 1's 400,000, 76 draws by day and 87 by night, and about a tenth slower at night on a fast Mac. Nobody has tried it on a slow phone yet.
 
 ### The hour of the day
 

@@ -45,7 +45,7 @@ export function hours(turn: number, moonTurn = turn - 1.15) {
     const up = sunHeight(day, hour), i = Math.max(0, LIST.findIndex((_, i) => i === LIST.length - 1 || up >= LIST[i + 1].up)), a = LIST[Math.min(i, LIST.length - 2)], b = LIST[Math.min(i, LIST.length - 2) + 1], t = T.MathUtils.clamp((a.up - up) / (a.up - b.up), 0, 1);
     for (const q of ['low', 'mid', 'high', 'far', 'cloud', 'key', 'above', 'below', 'lit'] as const) h[q].copy(a[q]).lerp(b[q], t);
     h.k = 1 - smooth(6, 17, up); h.power = a.power + (b.power - a.power) * t; h.fill = a.fill + (b.fill - a.fill) * t; h.dark = 1 - smooth(-7, 4, up);
-    if (hour < NOON) h.low.lerp(ROSE, .45 * smooth(-9, -2, up) * (1 - smooth(2, 12, up)));                 // A morning is pinker than an evening.
+    if (hour < NOON) { const pink = smooth(-9, -2, up) * (1 - smooth(4, 13, up)); h.low.lerp(ROSE, .45 * pink); h.far.lerp(ROSE, .5 * pink); h.mid.lerp(ROSE, .22 * pink); }        // A morning is pinker than an evening, right round the sky.
     h.stars = 1 - smooth(-13, -7, up); h.sunset = smooth(-13, -5, up) * (1 - smooth(5, 15, up));
     const round = turn - (hour - NOON) * 15 * D; place(h.sun, up * .86 * D, round);
     const moon = 2.5 * (1 - smooth(-11, -4.5, up));
