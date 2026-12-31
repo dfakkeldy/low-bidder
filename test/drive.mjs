@@ -11,7 +11,7 @@
 //   hints            what nobody may say above Apprentice (never), and until when (before). board: more words to keep off the job board
 //                    until the job has been finished once, if there are any
 //   leans            false if no job that ends in a card is worked by holding Space. The keyboard test leans on it to see that the card stays up.
-//   names            sha256 of a word, in lower case, that would name a real contractor
+//   names            sha256 of a word, in lower case, that would name a real contractor. Every job needs at least one
 import { readdirSync } from 'node:fs';
 import { JOBS } from '../src/board.ts';
 import { STILL } from '../src/engine/sim.ts';
@@ -27,16 +27,16 @@ export function turn(s, player) {
   if (s.mode === 'choice') { const a = player[s.choice], id = typeof a === 'function' ? a(s) : a; if (!s.options.some(o => o.id === id)) throw new Error(`the player answers ${id} to ${s.choice}, which offers ${s.options.map(o => o.id)}`); s.choose(id); }
   else if (s.mode === 'letting' || s.mode === 'card' || s.mode === 'winter' || s.mode === 'beat') s.go();
 }
-/** One whole game. cheap: win the job whatever the price, to test what comes after. watch(s, at) sees every step as it starts. */
+/** One whole game. cheap: win the job whatever the price, to test what comes after. watch(s, at) sees every step as it starts, and a hands-on job about every half second. */
 export function play({ job, how }, { level = 'foreman', seed = 1, bid = how.bid, player = {}, hands = 1, cheap = true, watch } = {}) {
   const s = job.rules(), p = { ...how.careful, ...player };
   s.begin(level, seed); s.submit(bid);
   if (cheap) for (const b of s.bids) if (b.who) b.amount += 400_000;
-  let steps = 0; const seen = [];
+  let steps = 0, looked = 0; const seen = [];
   while (s.mode !== 'end' && s.mode !== 'lost') {
     if (++steps > 400_000) throw new Error(`stuck in ${s.mode} ${s.choice ?? s.card ?? ''}`);
     const at = s.mode + ':' + (s.choice ?? s.beat?.what ?? s.card ?? '') + (s.task?.kind ?? '');
-    if (seen.at(-1) !== at) { seen.push(at); watch?.(s, at); }
+    if (seen.at(-1) !== at) { seen.push(at); looked = steps; watch?.(s, at); } else if (s.task && steps - looked >= 15) { looked = steps; watch?.(s, at); }
     turn(s, p); s.step(1 / 30, s.mode === 'task' ? how.hand(s, hands) : STILL);
   }
   return { s, seen, steps };
