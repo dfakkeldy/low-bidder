@@ -49,8 +49,10 @@ export class World {
   private ray = new T.Raycaster();
   private view = shot(0, 3, 0, 24, 12, 70, 20);
   private turn = { yaw: 0, pitch: 0, zoom: 1 };
-  private key = ''; private jolt = 0; private shade = true; private box: Layout = { w: 1, h: 1, top: 0, right: 0, bottom: 0, left: 0 };
+  private key = ''; private step = 0; private jolt = 0; private box: Layout = { w: 1, h: 1, top: 0, right: 0, bottom: 0, left: 0 };
   scale = 1; calm = false; draws = 0; triangles = 0;
+  /** Are there shadows? See shadows(). */
+  shade = true;
 
   constructor(canvas: HTMLCanvasElement) {
     const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -95,12 +97,14 @@ export class World {
     weather.calm.value = this.calm ? 1 : 0; place.draw(s, { time, dt, calm: this.calm, tall, slide });
 
     // ---------------------------------------------------------------- spray
-    const sp = this.spray; for (let i = 0; i < sp.life.length; i++) { const on = sp.life[i] > 0; if (on) { sp.life[i] -= dt; sp.v[i].y -= 9.8 * dt; sp.p[i].addScaledVector(sp.v[i], dt); } sp.mesh.put(i, sp.p[i].toArray() as XYZ, on ? .16 * clamp(sp.life[i], 0, 1) : .0001); } sp.mesh.done(); sp.mesh.mesh.visible = sp.life.some(l => l > 0);
+    const sp = this.spray; if (sp.mesh.mesh.visible = sp.life.some(l => l > 0)) { for (let i = 0; i < sp.life.length; i++) { const on = sp.life[i] > 0; if (on) { sp.life[i] -= dt; sp.v[i].y -= 9.8 * dt; sp.p[i].addScaledVector(sp.v[i], dt); } sp.mesh.put(i, sp.p[i].toArray() as XYZ, on ? .16 * clamp(sp.life[i], 0, 1) : .0001); } sp.mesh.done(); }
 
     // ---------------------------------------------------------------- camera
     const [name, goal] = place.pick(s, tall, this.calm), jump = this.key === '', V = this.view;
-    if (name !== this.key) { this.key = name; this.turn = { yaw: 0, pitch: 0, zoom: 1 }; }      // A new job gets its own view back.
-    const rate = jump ? 1 : slide(this.calm ? 9 : 2.1); if (goal.yaw - V.yaw > 200) V.yaw += 360; for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h'] as const) V[q] += (goal[q] - V[q]) * rate;
+    // A new step gets its own view back. What the player turned by hand is handed to the camera, which eases it away.
+    const fresh = name !== this.key || s.steps !== this.step; if (fresh) { const by = this.turn; V.yaw += by.yaw; V.pitch = clamp(V.pitch + by.pitch, 1.5, 80); V.w *= by.zoom; V.h *= by.zoom; this.key = name; this.step = s.steps; this.turn = { yaw: 0, pitch: 0, zoom: 1 }; }
+    // Round the short way. With less motion wanted, a new view is a cut and not a swing.
+    const rate = jump || fresh && this.calm ? 1 : slide(this.calm ? 9 : 2.1); V.yaw += 360 * Math.round((goal.yaw - V.yaw) / 360); for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h'] as const) V[q] += (goal[q] - V[q]) * rate;
     const clearW = Math.max(120, box.w - box.left - box.right), clearH = Math.max(120, box.h - box.top - box.bottom), tan = Math.tan(this.cam.fov * D / 2);
     const dist = Math.max(V.h * box.h / clearH, V.w * box.h / clearW) / (2 * tan) * this.turn.zoom, yaw = (V.yaw + this.turn.yaw) * D, pitch = clamp(V.pitch + this.turn.pitch, 1.5, 80) * D;
     this.jolt *= Math.exp(-3.4 * dt); const j = this.calm ? 0 : this.jolt * .22, at = new T.Vector3(V.x, V.y + j * Math.sin(time * 61), V.z + j * Math.sin(time * 53)), eye = this.cam.position;
@@ -109,9 +113,10 @@ export class World {
     place.sky(time, s.day || 200, eye.clone().lerp(at, .45), this.scale * box.h / 900);
     r.info.reset(); r.render(this.scene, this.cam); this.draws = r.info.render.calls; this.triangles = r.info.render.triangles;
   }
-  /** For a phone that can't keep up. */
-  shadows(on: boolean) { this.shade = on; this.scene.traverse(o => { if (o instanceof T.DirectionalLight) o.castShadow = on; }); }
+  /** For a phone that can't keep up. Taking castShadow away would make every shader again, and stop the picture while it did. So the map of shadows is
+   *  left as it is, no longer drawn, and everything is moved off it, where it's all in the light. */
+  shadows(on: boolean) { this.shade = this.renderer.shadowMap.autoUpdate = on; if (!on) this.scene.traverse(o => { if (o instanceof T.DirectionalLight) o.shadow.matrix.makeScale(0, 0, 0).setPosition(9, 9, 9); }); }
   resize(w: number, h: number) { this.renderer.setPixelRatio(this.scale); this.renderer.setSize(w, h, false); }
-  /** Get every shader ready now, so nothing stutters when it first comes into view. compile() knows nothing of a slice through the land, so a sliced place is drawn once as well. */
-  warm() { const hidden: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } }); this.renderer.compile(this.scene, this.cam); if (this.scene.userData.sliced) this.renderer.render(this.scene, this.cam); for (const o of hidden) o.visible = false; }
+  /** Get every shader ready now, so nothing stutters when it first comes into view. compile() knows nothing of shadows or a slice through the land, so it's all drawn once as well, whichever way the camera faces. */
+  warm() { const hidden: T.Object3D[] = [], culled: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); this.renderer.compile(this.scene, this.cam); this.renderer.render(this.scene, this.cam); for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true; }
 }
