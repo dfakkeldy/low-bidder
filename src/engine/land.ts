@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { C, Parts, flat, group, many, pebble, randomSequence, snowy, weather, type XYZ } from './art.ts';
-import { hours } from './hours.ts';
+import { Glow, LAMP, type Lit } from './glow.ts';
+import { hours, shown } from './hours.ts';
 import { cordgrass, hardwoods, type Seasonal } from './woods.ts';
 
 // The country round a job: ground, water, trees, houses, boats, sky and weather, all drawn from a LandMap.
@@ -157,7 +158,7 @@ function water(parent: T.Object3D, map: LandMap, { height }: Terrain, top: (x: n
       void main() { vDeep = deep + uTide; vec3 p = position; p.y += (sin(p.x*.35+uTime*1.1)+sin(p.z*.42-uTime*.9))*(.025+.13*uStorm)*smoothstep(0.,1.5,vDeep);
         vec4 w = modelMatrix*vec4(p,1.); vP = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
         #include <fog_vertex>
-      ${clip('vertex')}}`,
+      ${planes ? clip('vertex') + '\n      ' : ''}}`,
     fragmentShader: `${map.hours ? 'uniform vec3 uFoam, uGlint; ' : ''}varying float vDeep; varying vec3 vP; uniform float uTime, uStorm; uniform vec2 uFlow; uniform vec3 uDeep, uShoal, uSky, uSun;
       #include <fog_pars_fragment>${planes ? '\n      #include <clipping_planes_pars_fragment>' : ''}
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -256,6 +257,19 @@ const EDGE = `vec3 edge(){ vec2 a = normalize(v.xz+1e-5), b = normalize(sun.xz+1
             c += vec3(.8,.88,1.)*stars*step(.86,s)*smoothstep(.085*(.5+4.*(s-.86)), .0, r)*(.35+4.6*(s-.86))*(.8+.2*sin(uTime*1.7+s*400.))*smoothstep(.02,.16,d.y);
             float m = dot(d,normalize(moon)); c += vec3(.55,.68,.95)*stars*(.16*pow(max(m,0.),60.)+.10*pow(max(m,0.),9.)); c = mix(c, vec3(1.5,1.52,1.45)*(1.-.22*smoothstep(.35,.7,n(d.xy*70.))), stars*smoothstep(.99962,.99972,m)); } }`;
 
+/** Lights in the windows of the houses, and a riding light on each boat. */
+function home(parent: T.Object3D, map: LandMap, { height }: Terrain, boats: T.Group[]): Lit[] {
+  const g = new Glow(), r = randomSequence(83), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
+  for (const [x, z, yaw, , , w = 7, d = 9] of map.houses) {
+    const y = height(x, z), colour = [LAMP.window, 0xffb052, 0xffd58c][Math.floor(r() * 3)];
+    const lit = (a: number, b: number, turn: number, wide: number, high: number) => { if (r() > .74) return; v.set(a, 2.4, b).applyAxisAngle(up, yaw); const at: XYZ = [x + v.x, y + v.y, z + v.z]; g.wake = .05 + r() * .5; g.pane(r() < .07 ? 0x9cc3ff : colour, at, wide, high, yaw + turn).halo(colour, at, 1.6, .42); };
+    for (const s of [1, -1]) { lit(-1.8, s * (d / 2 + .1), s > 0 ? 0 : Math.PI, 1, 1.2); for (const b of [-2.4, 1.6]) lit(s * (w / 2 + .1), b, s * Math.PI / 2, 1, 1.2); }
+  }
+  g.wake = null; const out = map.houses.length ? [g.make(parent)] : [];
+  for (const b of boats) { g.wake = .25 + r() * .3; out.push(g.lamp(LAMP.white, [.8, 4.7, 0], 1.1, .9).make(b)); }
+  return out;
+}
+
 export interface Land extends Terrain {
   /** Move the water up or down from its usual line, in metres. */
   tide(y: number): void;
@@ -267,6 +281,8 @@ export interface Land extends Terrain {
   readonly dark: number;
   /** For a map that's `sliced`: hide the ground, water and growth on the camera's side of a line, so a cut can stand there. at and yaw are the cut's own. null puts it all back. */
   slice(at: XZ | null, yaw?: number): void;
+  /** false: take the whole country away and leave the sky, as a plain backdrop for a model. */
+  show(on: boolean): void;
   /** What's falling, 0 to 1 each. Rain comes on and goes off by itself over a second or two. */
   weather(snow: number, storm: number, ease: (rate: number) => number): void;
   /** Every frame: light, sky, fog, boats and falling snow for a day of the year. at: roughly where the camera is looking from. */
@@ -274,9 +290,10 @@ export interface Land extends Terrain {
 }
 export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
   const top = map.water?.top ?? (() => 0), light: Light = { sky: new T.Color(0xbfd9e2), sun: new T.Vector3(-.4, .6, .5) };
-  const plane = map.sliced ? new T.Plane(new T.Vector3(0, 0, -1), 1e6) : null, planes = plane && [plane]; flat.clippingPlanes = planes; if (plane) scene.userData.sliced = true;
+  const plane = map.sliced ? new T.Plane(new T.Vector3(0, 0, -1), 1e6) : null, planes = plane && [plane]; flat.clippingPlanes = planes; if (plane) scene.userData.sliced = true; const first = scene.children.length;
   ground(scene, map, lie, top, planes, light.sky); const sea = water(scene, map, lie, top, light, planes), { tufts, seasons } = growth(scene, map, lie, top, planes);
-  const boats = village(scene, map, lie); let level = 0, clock: number | null = null, dusk = 0;
+  const boats = village(scene, map, lie), homes = map.hours ? home(scene, map, lie, boats) : []; let level = 0, clock: number | null = null, dusk = 0;
+  const country = scene.children.slice(first); let there = true;
   const beds = map.water?.range ? map.boats.map(([x, z]) => lie.height(x, z) + .1) : null, byHour = map.hours ? hours(map.sun.turn ?? -.72, map.sun.moon) : null;
   // ---------------------------------------------------------------- sky and light
   const dome = new T.Mesh(new T.SphereGeometry(480, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
@@ -314,7 +331,8 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
     surface(x, z) { return Math.max(lie.height(x, z), level + top(x, z)); },
     hour(h) { if (!byHour) throw new Error('hour() needs `hours: true` in the LandMap'); clock = h; },
     get dark() { return dusk; },
-    slice(at, yaw = 0) { if (!plane) throw new Error('slice() needs `sliced: true` in the LandMap'); if (!at) { plane.constant = 1e6; return; } plane.normal.set(-Math.sin(yaw), 0, -Math.cos(yaw)); plane.constant = -(plane.normal.x * at[0] + plane.normal.z * at[1]); },
+    slice(at, yaw = 0) { if (!plane) throw new Error('slice() needs `sliced: true` in the LandMap'); plane.normal.set(-Math.sin(yaw), 0, -Math.cos(yaw)); plane.constant = at ? -(plane.normal.x * at[0] + plane.normal.z * at[1]) : 1e6; for (const o of country) if (o instanceof T.Group) o.visible = plane.distanceToPoint(o.position) > 0; },
+    show(on) { if (on === there) return; there = on; for (const o of country) o.traverse(q => { if (on) q.layers.enable(0); else q.layers.disable(0); }); },
     weather(snow, storm, ease) { weather.snow.value = snow; weather.storm.value += ((storm > 0 ? Math.min(1, storm * 3) : 0) - weather.storm.value) * ease(1.6); tufts.visible = snow < .25; },
     sky(time, dayOfYear, at, pixels) {
       weather.time.value = time;
@@ -326,7 +344,7 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
       light.sun.set(Math.cos(up) * Math.sin(turn), Math.sin(up), Math.cos(up) * Math.cos(turn));
       sun.position.copy(sun.target.position).addScaledVector(light.sun, 100); sun.intensity = 3.1 * (1 - storm * .8) * (1 - snow * .3); fill.intensity = 1.45 + snow * .25 - storm * .5;
       if (byHour) {
-        const h = byHour(d, clock ?? 12.75), k = clock === null ? 0 : h.k, u = sky as Record<string, T.IUniform>; dusk = clock === null ? 0 : h.dark; const now = k > 0 ? h : null, shade = now && storm > 0 ? white.clone().lerp(now.lit, k) : undefined;
+        const h = byHour(d, clock ?? 12.75), k = clock === null ? 0 : h.k, u = sky as Record<string, T.IUniform>; dusk = clock === null ? 0 : h.dark; for (const l of homes) l.level(Math.max(dusk, storm * .45)); const now = k > 0 ? h : null, shade = now && storm > 0 ? white.clone().lerp(now.lit, k) : undefined;
         u.cloud.value.setRGB(1, .985, .96); u.gloom.value.setRGB(.38, .42, .46); u.stars.value = u.sunset.value = 0; u.sun.value = clock === null ? light.sun : h.sun;
         if (now) {
           for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(now[q], k * (1 - storm * .5)); if (shade) for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(lit(new T.Color(0x77848a), shade), storm * .7);
@@ -340,7 +358,7 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
       fog.color.copy(sky.low.value).lerp(sky.mid.value, .45); fog.near = 90 - 60 * storm - 25 * snow; fog.far = 430 - 200 * storm - 90 * snow; light.sky.copy(sky.mid.value).lerp(sky.low.value, .4);
       if (byHour && sky.sunset.value + sky.stars.value > 0) {        // Out at the horizon the sea fades into the sky behind it, which is warm towards the sun and cool across from it.
         const x = map.sun.at[0] - at.x, z = map.sun.at[2] - at.z, s = sky.sun.value as T.Vector3, near = (x * s.x + z * s.z) / (Math.hypot(x, z) * Math.hypot(s.x, s.z) || 1) * .5 + .5, side = sky.far.value.clone().lerp(sky.low.value, near * near * near);
-        const k = Math.min(1, sky.sunset.value + sky.stars.value); fog.color.lerp(side.clone().lerp(sky.mid.value, .12), k); light.sky.lerp(side.lerp(sky.mid.value, .55), k);
+        const k = Math.min(1, sky.sunset.value + sky.stars.value); fog.color.lerp(shown(side.clone().lerp(sky.mid.value, .06)), k); light.sky.lerp(side.lerp(sky.mid.value, .55), k);
       }
       for (const s of seasons) s.season(d, snow);
       boats.forEach((b, i) => { b.position.y = level + .06 * Math.sin(time * 1.1 + i * 2) * (1 + storm * 3); b.rotation.x = .025 * Math.sin(time * .9 + i) * (1 + storm * 4);

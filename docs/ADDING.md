@@ -63,6 +63,50 @@ Put `hours: true` in the `LandMap`. In `draw`, before `sky`, call `land.hour(h)`
 - The sun sets about 90 degrees round from where it stands at noon. `sun.turn` moves both, and `sun.moon` moves the moon. Point the camera at a sunset and the job goes dark in front of it, so for work at dusk keep the sun to one side.
 - Say what time it is in the words too. Don't make a player read a colour.
 
+### Things that glow
+
+`Glow` in `glow.ts` collects lights the way `Parts` collects solid things, and takes one draw however many there are:
+
+```ts
+const p = new Parts(), g = new Glow();
+lamppost(p, g, [12, 3.6, -3], 0);                          // yaw 0 reaches over the road towards +z
+const head = tower(p, g, [20, 3.6, 4], Math.PI);           // a work-light tower. It gives back where its lamps are
+festoon(p, g, [0, 6, 0], [12, 6, 0], 14);                  // bulbs on a wire
+g.pane(LAMP.window, [4, 2, 3.02], 1.2, 1).lamp(LAMP.red, [0, 9, 0], 1);
+p.make(scene); this.lamps = g.make(scene);
+this.beams = headlights(this.truck);                       // any vehicle that faces +x
+this.work = worklights(scene, [{ at: head, to: [10, 3.6, 0] }]);
+// in draw():
+this.lamps.level(land.dark); this.beams.level(land.dark); this.work.level(land.dark);
+```
+
+- The pieces are `halo`, `pool` (light lying on flat ground), `pane` (a lit window), `beam`, `streak` (its reflection on the water) and `lamp` (a halo and its streak). They come on a few at a time as the level goes from 0 to 1, and at 0 they aren't drawn.
+- With `hours: true`, the houses in the map light their own windows and the boats their riding lights.
+- **`worklights` are real lights. Two is the limit, three at a pinch**, because each one is worked out for every pixel of everything. Build them with the place. A light added later stops the game while every shader is made again. `power: 3` is about as strong as the sun, and they cast no shadows.
+- A `streak` only shows on water at the tide's level, so not on a brook with its own `top`. A `pool` is flat, so it cuts into sloping ground.
+
+### A city across the water
+
+`this.city = skyline(scene, { from: [-80, -350], to: [190, -330] })` stands about 46 buildings along that line, and `this.city.level(land.dark)` lights it. It's three draws and about 1,500 triangles. Put it 200 to 500 metres off: nearer than that, the windows look like stickers. Keep it out past any land it would have to stand behind, and take `tall` down from 75 for a town.
+
+### A cut through the ground
+
+`cut()` in `cut.ts` draws a slice of earth like a museum model:
+
+```ts
+this.cut = cut(scene, { at: [0, 0, 9], long: 24, back: 4, plinth: true, layers: [
+  { thick: [.5, .4], colour: 0x5a4330 },                                                  // topsoil. Metres at the left end and the right
+  { thick: [2, 1.2], colour: 0x9c7f58, beds: 3, stones: { n: 12, size: [.06, .3] } },     // sand and gravel. n is to 10 square metres
+  { thick: [2.5, 2], colour: 0x8c5a42, stones: { n: 22, size: [.1, 1.3] } },              // till with boulders
+  { thick: [2, 2.6], colour: 0x6c6f78, cracks: 9 } ] });                                  // bedrock
+this.cut.water(x => tide - .1 * x);                                                       // each frame. null is dry
+```
+
+- **On its own:** `land.show(false)` takes the country away and leaves plain sky behind it. Bring it back with `true` when the camera moves on.
+- **In place:** put `sliced: true` in the `LandMap`, and give `cut` a `top` that follows the ground (`x => lie.height(x, z)`) and `turf: null`. Then `land.slice([0, 9])` hides the ground, water, growth, houses and boats on the camera's side of the line, and `land.slice(null)` puts them back. Things of your own in front are yours to hide. Make it longer than the picture is wide, with a last layer thick enough to fill the bottom of an upright phone, and set `lowest` and `ground` so the camera can get down there.
+- Where the water stands higher than the surface, it's drawn as open water. `cut.floor(2, x)` is the bottom of the third layer, to found a pile on.
+- The face has some light of its own, so it reads in shade and at night. Browns come out stronger than you'd think: start greyer than the colour you want.
+
 ### Maples, birches and marsh grass
 
 - `hardwood: .4` makes four trees in ten maples and birches. `hardwood: { share: .4, birch: .6 }` says how many of those are birches. They leaf out in May, turn in early October, and are bare by mid November. The day is the one the engine already gives `sky`.

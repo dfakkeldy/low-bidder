@@ -30,6 +30,13 @@ const KEYS: [up: number, low: number, mid: number, high: number, far: number, cl
 const LIST = KEYS.map(([up, low, mid, high, far, cloud, key, power, above, below, fill, lit]) => ({ up, power, fill, low: new T.Color(low), mid: new T.Color(mid), high: new T.Color(high), far: new T.Color(far), cloud: new T.Color(cloud), key: new T.Color(key), above: new T.Color(above), below: new T.Color(below), lit: new T.Color(lit) }));
 const MOON = new T.Color(0xaecbff), ROSE = new T.Color(0xf7a5a0);
 
+/** A colour as the sky shows it, after the renderer's own tone mapping. Fog is laid on last and skips that, so this is what makes the sea meet the sky. */
+export function shown(c: T.Color, exposure = .82) {
+  const k = exposure / .6, r = c.r * k, g = c.g * k, b = c.b * k, fit = (v: number) => (v * (v + .0245786) - .000090537) / (v * (.983729 * v + .432951) + .238081);
+  const x = fit(.59719 * r + .35458 * g + .04823 * b), y = fit(.076 * r + .90834 * g + .01566 * b), z = fit(.0284 * r + .13383 * g + .83777 * b), one = (v: number) => T.MathUtils.clamp(v, 0, 1);
+  return c.setRGB(one(1.60475 * x - .53108 * y - .07367 * z), one(-.10208 * x + 1.10813 * y - .00605 * z), one(-.00327 * x - .07276 * y + 1.07602 * z));
+}
+
 /** turn: where the noon sun stands, in radians round from the camera's side. moon: the same for the moon. */
 export function hours(turn: number, moonTurn = turn - 1.15) {
   const c = () => new T.Color(), v = () => new T.Vector3(), place = (into: T.Vector3, up: number, round: number) => into.set(Math.cos(up) * Math.sin(round), Math.sin(up), Math.cos(up) * Math.cos(round));
