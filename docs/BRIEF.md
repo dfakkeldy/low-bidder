@@ -10,7 +10,7 @@ You win by bidding low. Then every rule you skimmed comes back as a cost. Nothin
 
 Every job is on the board, and every one is open from the start. A card gives the bridge, the place and one line about the work. It never names or hints at the trap until the job has been finished once. After that the trap is the card's title, with the best result under it. Best means the most truss bays, then the higher profit.
 
-There's a way back to the board from the desk and from a lost bid. Once the contract is signed, the job has to be finished. The title's "What's real, what's made up" lists every job, and warns before it opens one that hasn't been built yet.
+There's a way back to the board from the desk and from a lost bid. Once the contract is signed, the job has to be finished, or walked away from: the browser's Back button asks first, then puts the job away unmarked. The title's "What's real, what's made up" lists every job, and warns before it opens one that hasn't been built yet.
 
 ## What a level is
 

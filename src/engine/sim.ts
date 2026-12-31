@@ -6,9 +6,10 @@ import type { Spot } from './job.ts';
 export type Level = 'apprentice' | 'foreman' | 'low';
 export type Mode = 'title' | 'desk' | 'letting' | 'lost' | 'choice' | 'task' | 'beat' | 'card' | 'winter' | 'end';
 export interface Cost { cost: number; days: number }
-export interface Option extends Cost { id: string }
-/** What the hands are doing. side and up run from -1 to 1. at and across say where a finger is on the work, 0 to 1. */
-export interface Input { side: number; hold: boolean; at: number | null; up?: number; across?: number | null }
+/** time: what it takes off a clock, in words ("4 h"), on a job where hours matter. It shows where the button would say it's free, or that no time is lost. */
+export interface Option extends Cost { id: string; time?: string }
+/** What the hands are doing. side and up run from -1 to 1. at and across say where a finger is on the work, 0 to 1. both: left and right are down together, so side is 0. */
+export interface Input { side: number; hold: boolean; at: number | null; up?: number; across?: number | null; both?: boolean }
 export const STILL: Input = { side: 0, up: 0, hold: false, at: null, across: null };
 /** Seconds a hands-on job waits for idle hands before the crew carries on without them. */
 export const PATIENCE = 40;
@@ -22,8 +23,10 @@ export interface Task {
   step(dt: number, i: Input): unknown;
   /** One press of a button (id) or a spot (at). With neither, the next sensible one. True if it did something. */
   tap?(at?: Spot, id?: string): boolean;
-  /** For a job where one tap on a held button is enough to send it on its way. */
-  nudge?(): void;
+  /** For a job where one tap on a held button is enough to send it on its way, or that wants to say for itself how far a tap goes. key is the button's act. */
+  nudge?(key?: string): void;
+  /** Seconds a quick tap keeps its button down, for somebody who taps instead of holding. .6 if the job doesn't say. Less for a job that wants a light touch. */
+  linger?(key: string): number;
 }
 
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -74,6 +77,7 @@ export abstract class Sim<Site extends { snow: number } = any> {
   mode: Mode = 'title';
   level: Level = 'apprentice';
   t = 0;                                           // Seconds in this step.
+  steps = 0;                                       // Steps so far. The page is drawn afresh when it goes up, even if the same question comes twice.
   clock = 0;
   day = 0; start = 0; due = 0;
   bid: Bid = this.opening();
@@ -134,16 +138,25 @@ export abstract class Sim<Site extends { snow: number } = any> {
   protected abstract third(shown: Defect[]): number;
   /** An ending of the job's own that beats all the others, such as the thing falling down. */
   protected disaster(): string | null { return null; }
+  /** Snow lying while the job is still going, and on the last page. None, unless a job wants some: snowOn() says how much is usual. */
+  protected lying() { return 0; }
+  /** Seconds that a card or a choice straight after a hands-on job ignores presses. For a job with a beat, where the hand is still tapping in time. */
+  protected grace() { return 0; }
+  #deaf = 0; #warm = false;
+  /** Somebody opened a page of the paperwork. The rules may know it, but nothing they decide may hang on it. */
+  read(_id: string) { /* Nothing, unless a job's picture wants to know. */ }
   /** How much snow lies on a day. */
   protected snowOn(day: number) { const d = (day - 1) % 365 + 1; return d > dayOf(12, 5) || d < dayOf(3, 25) ? 1 : d > dayOf(11, 20) || d < dayOf(4, 12) ? .45 : 0; }
 
   // ---------------------------------------------------------------- small things
   say(name: EventName, data?: number) { this.events.push({ name, data }); }
-  protected enter(mode: Mode) { this.mode = mode; this.t = 0; if (mode !== 'beat') this.course = this.onCourse; }
+  protected enter(mode: Mode) { this.mode = mode; this.t = 0; this.steps++; this.#deaf = this.#warm && (mode === 'card' || mode === 'choice') ? this.grace() : 0; this.#warm = false; if (mode !== 'beat') this.course = this.onCourse; }
   get terms() { return this.book.levels[this.level]; }
   get left() { return this.price - this.spent; }
   /** Today's date on the contract. */
   get today() { return Math.floor(this.day); }
+  /** The date on the calendar. A job with a clock of its own can turn the page at midnight, before those days are paid for. */
+  get dated() { return this.day; }
 
   // ---------------------------------------------------------------- the letting
   begin(level: Level, seed: number) {
@@ -225,7 +238,7 @@ export abstract class Sim<Site extends { snow: number } = any> {
   }
   choose(id: string) {
     const pick = this.mode === 'choice' ? this.options.find(o => o.id === id) : undefined;
-    if (!pick || !this.choice) return;
+    if (!pick || !this.choice || this.t < this.#deaf) return;
     this.say('pick');
     if (this.choice !== 'certificate') this.picked(this.choice, pick);
     else if (id === 'tell') this.first(this.act(pick, 'tell', 3, undefined, 'good'), this.run(() => { for (const d of this.defects) if (d.state === 'hidden') d.state = 'fixed'; this.mended(); }), { type: 'card', what: 'told' }, this.run(() => this.sign()));
@@ -266,7 +279,7 @@ export abstract class Sim<Site extends { snow: number } = any> {
     d.billed = d.shown <= this.certificate + this.book.warranty ? price : 0;
     this.day = d.shown; this.spent += d.billed;
     this.diary.push({ day: d.shown, what: 'show-' + d.id, cost: d.billed, days: 0, kind: 'bad' });
-    this.showing = d; this.t = 0; this.say('show');
+    this.showing = d; this.t = 0; this.steps++; this.say('show');
   }
   /** Shortcuts taken, found or not. */
   get corners() { return this.diary.filter(e => e.kind === 'corner').length; }
@@ -291,14 +304,18 @@ export abstract class Sim<Site extends { snow: number } = any> {
   go() {
     if (this.mode === 'letting' && this.t >= this.bids.length * .9) { if (this.won) { this.say('pick'); this.build(); } else { this.enter('lost'); } }
     else if (this.mode === 'lost') { this.bids = []; this.enter('desk'); }
-    else if (this.mode === 'card' && this.t > .25) {      // Long enough that a double click can't skip one.
+    else if (this.mode === 'card' && this.t > Math.max(.25, this.#deaf)) {      // Long enough that a double click can't skip one.
       this.say('pick'); this.next(); }
     else if (this.mode === 'winter' && this.t > .25) { this.say('pick'); this.show(); }
     else if (this.mode === 'beat' && this.t > .25) this.t = 1e6;       // Skip ahead.
   }
-  protected endTask() { const k = this.last = this.task!; this.finished(k); this.next(); }
+  protected endTask() { const k = this.last = this.task!; this.finished(k); this.#warm = true; this.next(); }
 
+  /** The step the player should be on isn't there. An error in the job's own rules stopped next() halfway, or the running order ran out without finish(). */
+  get #lost() { return this.mode === 'choice' && !this.choice || this.mode === 'task' && !this.task || this.mode === 'beat' && !this.beat || this.mode === 'card' && !this.card; }
   step(dt: number, input: Input = STILL) {
+    // Going on to the next step would leave this one half done, with nobody told what was missed. Failing every frame brings up the page that says so.
+    if (this.#lost) throw new Error('the running order stopped: an error in a do, a make(), a skips() or a stormy(), or no finish() at the end of order()');
     dt = Math.min(dt, .05); this.t += dt; this.clock += dt;
     if (this.mode === 'letting') { const n = Math.floor((this.t - dt) / .9), m = Math.floor(this.t / .9); if (m > n && m <= this.bids.length) this.say(m === this.bids.length ? this.won ? 'win' : 'lose' : 'open'); }
     if (this.mode === 'beat' && this.beat) {
@@ -309,7 +326,7 @@ export abstract class Sim<Site extends { snow: number } = any> {
       if (f >= 1) { this.day = Math.round(this.day); this.spent = Math.round(this.spent); this.diary.push({ day: Math.round(this.beatFrom.day), what: b.what, cost: b.cost, days: b.days, kind: b.quiet ? 'quiet' : b.kind ?? 'plain' }); this.next(); }
     }
     if (this.mode === 'task' && this.task) this.during(this.task, dt, input);
-    this.site.snow = toward(this.site.snow, this.mode === 'winter' ? this.snowOn(this.today) : 0, dt * .5);
+    this.site.snow = toward(this.site.snow, this.mode === 'winter' ? this.snowOn(this.today) : this.lying(), dt * .5);
   }
 
   /** One press at a spot on the work, or of a button by its id, or neither for the next sensible one. */
@@ -321,12 +338,22 @@ export abstract class Sim<Site extends { snow: number } = any> {
    *  the player is hiding. */
   get toGo() {
     if (this.certificate) return 0;
+    const { cost, days } = this.#ahead();
+    return cost + days * this.book.daily + this.#past(days) * this.book.late;
+  }
+  /** Days past the contract date the job is heading for, done right from here. */
+  get slip() { return this.lateBy(); }
+  /** The same, if this is what the player picks now. */
+  lateBy(pick?: Cost) { return this.certificate ? 0 : this.#past(this.#ahead(pick).days); }
+  // These two are hidden for good, so that a job can use the names for itself.
+  #past(days: number) { return Math.max(0, Math.floor(this.day + days) - this.due); }
+  #ahead(pick?: Cost): Cost {
     let cost = 0, days = 0; const add = (j: Cost) => { cost += j.cost; days += j.days; };
     if (this.storm && this.queue.some(i => this.breather(i))) add(this.book.plan.storm);
     const item = (i: Item<Site>) => { if (i.type === 'beat') add(i); if (i.type === 'choice' && i.id !== 'certificate') add(this.right(i.id, i === this.now, this.day + days)); if (i.type === 'do') for (const k of i.plan ?? []) add(this.planned(k)); };
-    if (this.now?.type === 'choice') item(this.now);
+    if (pick) add(pick); else if (this.now?.type === 'choice') item(this.now);
     this.queue.forEach(item);
-    return cost + days * this.book.daily + Math.max(0, Math.floor(this.day + days) - this.due) * this.book.late;
+    return { cost, days };
   }
   get onCourse() { return Math.round((this.left - this.toGo) / 100) * 100; }
 }

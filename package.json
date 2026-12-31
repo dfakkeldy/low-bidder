@@ -9,7 +9,7 @@
     "build": "node tools/build.mjs",
     "typecheck": "tsc --noEmit",
     "test:rules": "node test/all.mjs",
-    "test:browser": "node --experimental-strip-types test/board.mjs && node --experimental-strip-types test/play.mjs",
+    "test:browser": "node --experimental-strip-types test/board.mjs && node --experimental-strip-types test/faults.mjs && node --experimental-strip-types test/play.mjs",
     "test": "npm run typecheck && npm run build && npm run test:rules"
   },
   "dependencies": { "three": "0.170.0" },

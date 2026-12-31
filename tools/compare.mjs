@@ -33,10 +33,11 @@ const turn = (page, picks, sloppy) => page.evaluate(([picks, sloppy]) => {
   return { at: [s.mode, s.choice, s.beat?.what, s.card, s.task?.kind, s.showing?.id].filter(Boolean).join('-'), mode: s.mode, t: s.t, says: [s.day, s.spent, s.clock].join(' '), draws: job.world.draws, triangles: job.world.triangles };
 }, [picks, sloppy]);
 const look = async page => {
+  // The picture is drawn again and nothing else: a step of no time at all would upset a hands-on job that divides by it.
   // Whatever has faded or moved with real time would differ between two pages, so the words' own motion is stopped.
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' }).catch(() => {});
-  const words = await page.evaluate(() => document.getElementById('stage').innerHTML.replace(/ class="btn[^"]*down[^"]*"/g, ''));
-  await page.evaluate(() => { const f = document.getElementById('frozen') ?? document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'frozen' })), v = document.getElementById('view'); job.tick(0); f.width = v.width; f.height = v.height; f.getContext('2d').drawImage(v, 0, 0); });
+  const words = await page.evaluate(() => document.getElementById('stage').innerHTML.replace(/<svg.*?<\/svg>/g, '').replace(/(<[^>]+>\s*)+/g, ' | '));
+  await page.evaluate(() => { const f = document.getElementById('frozen') ?? document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'frozen' })), v = document.getElementById('view'); job.world.draw(job.sim, 0, job.hud.layout(innerWidth, innerHeight)); f.width = v.width; f.height = v.height; f.getContext('2d').drawImage(v, 0, 0); });
   const picture = await page.evaluate(() => { const f = document.getElementById('frozen'), d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data; let s = ''; for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode(...d.subarray(i, i + 32768)); return { w: f.width, h: f.height, data: btoa(s), png: f.toDataURL() }; });
   return { words, picture: { ...picture, data: Buffer.from(picture.data, 'base64') } };
 };

@@ -97,7 +97,7 @@ export function card(s: Tittle, id: string): Card {
     cover: { who: 'engineer', title: 'Cover checked', text: 'You run the screed along the empty deck and measure from it down to the bars, every few steps. The Engineer agrees with the numbers.', spec: 'cover' },
     'anyway!': { who: 'engineer', title: 'The trucks go home full', text: 'The inspector met them at the gate. No letter, no pour. You pay for the concrete anyway.', spec: 'winter' },
     approved: { who: 'engineer', title: 'Approved, in writing', text: 'The deck may go ahead with a complete heated housing around it. Give a day’s notice before you pour.', spec: 'winter' },
-    spring: { title: 'Winter goes by', text: 'The site sits under snow with a watchman and a fence. It’s 16 April. The late charges stopped while the job was suspended.' },
+    spring: { title: 'Winter goes by', text: 'The site sat under snow with a watchman and a fence. Now it’s 16 April. The late charges stopped while the job was suspended.' },
     slipped: { who: 'engineer', title: 'That day mattered', text: 'You were ready to pour, and then you lost a day. It’s inside the closed season now, and you have nothing in writing.', spec: 'winter' },
     'cover!': { who: 'engineer', title: '“And if it’s cold tonight?”', text: 'No protection, no pour. You lose a day finding more.', spec: s.asks > 2 ? 'cold3' : s.asks > 1 ? 'cold2' : 'cold1' },
     froze: { title: 'It froze', text: `The low was ${String(s.low).replace('-', '−')}°C, and the deck wasn’t covered for it. Concrete that freezes young can lose up to half its strength for good. It looks fine.` },
@@ -169,21 +169,27 @@ export const TASKS = {
   cross: { title: 'Take it across', how: 'Hold to drive', button: 'Drive' },
   bars: { title: 'Lay the bars', how: 'Drag across the cage, or tap a gap', button: 'Lay one' },
   deckbars: { title: 'Lay the deck bars', how: 'Drag along the deck, or tap a gap', button: 'Lay one' },
-  pour: { title: 'Work the vibrator', how: 'Keep it where the concrete is fresh. Miss a spot and it stays full of holes.', button: 'Vibrate' },
-  deck: { title: 'Pour the deck', how: 'Follow the fresh concrete along. Miss a spot and it stays full of holes.', button: 'Vibrate' },
+  pour: { title: 'Work the vibrator', how: 'Hold on the wall and follow the fresh concrete, or use the arrows. Miss a spot and it stays full of holes.', button: '' },
+  deck: { title: 'Pour the deck', how: 'Hold on the deck and follow the fresh concrete along, or use the arrows. Miss a spot and it stays full of holes.', button: '' },
   lift: { title: 'Set the steel', how: 'Steer it over its gap, let it settle, then lower', button: 'Lower' },
 };
 /** The panel for the job in hand: its words, its buttons, and what it says as it goes. */
 function task(k: NonNullable<Tittle['task']>): TaskWords {
   const W = k.kind === 'bars' ? k.where === 'deck' ? TASKS.deckbars : TASKS.bars : k.kind === 'pour' ? k.where === 'deck' ? TASKS.deck : TASKS.pour : TASKS[k.kind];
-  const label = W.button, keys: TaskWords['keys'] = k.kind === 'pour' ? [] : k.kind === 'bars' ? [{ act: 'tap', label }] : k.kind === 'cross' ? [{ act: 'hold', label }] : [{ act: 'left', label: '←', say: 'Left', side: true }, { act: 'hold', label }, { act: 'right', label: '→', say: 'Right', side: true }];
+  const label = W.button, left = { act: 'left', label: '←', say: 'Left', side: true } as const, right = { act: 'right', label: '→', say: 'Right', side: true } as const;
+  const keys: TaskWords['keys'] = k.kind === 'pour' ? [left, right] : k.kind === 'bars' ? [{ act: 'tap', label }] : k.kind === 'cross' ? [{ act: 'hold', label }] : [left, { act: 'hold', label }, right];
   return { title: W.title, how: W.how, keys, meter: k.kind !== 'lift' };
 }
 function live(k: NonNullable<Tittle['task']>): TaskLive {
   const { how } = task(k);
   if (k.kind === 'cross') return { f: clamp((k.x + 31) / 62, 0, 1), poor: false, text: k.loads.length < 2 ? how : k.load ? `Load ${Math.min(k.load + 1, k.loads.length)} of ${k.loads.length} is following you over.` : 'The first of three loads. Hold to drive.' };
   if (k.kind === 'bars') return { f: k.count / k.placed.length, poor: false, text: `${k.count} of ${k.placed.length} ${k.where === 'deck' ? 'mats' : 'bars'}. ${how}.` };
-  if (k.kind === 'pour') { const done = Math.floor(Math.min(k.conc, k.total)), good = k.vib.slice(0, done).filter(v => v >= 1).length, share = done > 4 ? good / done : 1, poor = share < .8; return { f: k.conc / k.total, poor, text: done <= 4 ? how : `${Math.round(share * 100)}% of it worked so far. ${poor ? 'Go back over the rough spots.' : k.where === 'deck' ? 'Stay with it.' : 'Keep up with the pour.'}` }; }
+  if (k.kind === 'pour') {
+    const done = Math.floor(Math.min(k.conc, k.total)), good = k.vib.slice(0, done).filter(v => v >= 1).length, share = done > 4 ? good / done : 1, poor = share < .8;
+    // The vibrator reaches the layer on top and the one under it. A rough spot deeper than that is there for good.
+    const again = k.vib.some((v, i) => i < done && v < 1 && Math.floor(i / k.cols) >= k.top(i % k.cols) - 1), started = k.vib.some(v => v > 0);
+    return { f: k.conc / k.total, poor, text: done <= 4 || !started ? how : `${Math.round(share * 100)}% of it worked so far. ${poor && again ? 'Go back over the rough spots.' : k.where === 'deck' ? 'Stay with it.' : 'Keep up with the pour.'}` };
+  }
   return { f: 0, poor: false, text: k.rest > 0 ? k.n < 3 ? 'Down. Next piece coming.' : 'That’s all three.' : k.hop > 0 ? 'Not over its gap yet. Up it goes.' : k.over ? 'Over its gap. Lower away.' : Math.abs(k.tip - k.seat) < 1 ? 'Let it settle.' : `Piece ${k.n + 1} of 3. Go ${k.tip < k.seat ? 'right' : 'left'}.` };
 }
 
@@ -209,7 +215,7 @@ export const words: Words<Tittle> = {
     const shut = closed(s.day), wait = NOV15 - s.today; if (s.site.deck >= 1) return { shut };
     return { shut, cell: shut ? ['Closed season', 'to 15 April'] : wait > 0 && wait < 76 ? ['To 15 November', days(wait)] : undefined };
   },
-  choice: (s, id) => choice(s, id as ChoiceId),
+  choice(s, id) { return { ...choice(s, id as ChoiceId), times: { spring: 'Until 16 April' } }; },
   card: (s, id) => ({ ...card(s, id), stamp: id === 'orders' ? [STAMP.stop, true] : SIGNED.includes(id) ? [STAMP.yes, false] : undefined }),
   doing: (s, b) => b.what === 'strip' && s.site.wall >= 1 ? DOING.strip2 : DOING[b.what],
   task: (_s, k) => task(k as NonNullable<Tittle['task']>), live: (_s, k) => live(k as NonNullable<Tittle['task']>),

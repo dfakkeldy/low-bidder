@@ -109,11 +109,12 @@ export function many(parent: T.Object3D, geo: T.BufferGeometry, n: number, mat: 
   if (!geo.getAttribute('color')) geo.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(1), 3));
   const m = new T.InstancedMesh(geo, mat, n);
   m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; parent.add(m);
-  const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), K = new T.Color();
+  const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(0, 0, 0, 'YXZ'), P = new T.Vector3(), S = new T.Vector3(), K = new T.Color();
   return { mesh: m,
-    put(i: number, at: XYZ, size: number | XYZ, rot: XYZ = [0, 0, 0], colour?: number) {
-      const s = typeof size === 'number' ? [size, size, size] : size;
-      m.setMatrixAt(i, M.compose(P.set(...at), Q.setFromEuler(E.set(...rot, 'YXZ')), S.set(s[0], s[1], s[2])));
+    /** Called hundreds of times a frame, so it makes nothing new. */
+    put(i: number, at: XYZ, size: number | XYZ, rot?: XYZ, colour?: number) {
+      if (rot) Q.setFromEuler(E.set(rot[0], rot[1], rot[2])); else Q.identity(); if (typeof size === 'number') S.setScalar(size); else S.set(size[0], size[1], size[2]);
+      m.setMatrixAt(i, M.compose(P.set(at[0], at[1], at[2]), Q, S));
       if (colour !== undefined) m.setColorAt(i, K.setHex(colour));
     },
     done() { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
