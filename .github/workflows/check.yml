@@ -4,7 +4,6 @@ name: Check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -16,7 +15,6 @@ concurrency:
 jobs:
   test:
     name: Types, rules, build and words
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
