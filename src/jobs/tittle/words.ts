@@ -215,7 +215,7 @@ export const words: Words<Tittle> = {
     const shut = closed(s.day), wait = NOV15 - s.today; if (s.site.deck >= 1) return { shut };
     return { shut, cell: shut ? ['Closed season', 'to 15 April'] : wait > 0 && wait < 76 ? ['To 15 November', days(wait)] : undefined };
   },
-  choice(s, id) { const c = choice(s, id as ChoiceId); if (id === 'date') c.options.spring[2] = 'Until 16 April'; return c; },
+  choice(s, id) { return { ...choice(s, id as ChoiceId), times: { spring: 'Until 16 April' } }; },
   card: (s, id) => ({ ...card(s, id), stamp: id === 'orders' ? [STAMP.stop, true] : SIGNED.includes(id) ? [STAMP.yes, false] : undefined }),
   doing: (s, b) => b.what === 'strip' && s.site.wall >= 1 ? DOING.strip2 : DOING[b.what],
   task: (_s, k) => task(k as NonNullable<Tittle['task']>), live: (_s, k) => live(k as NonNullable<Tittle['task']>),

@@ -27,8 +27,8 @@ export function turn(s, player) {
   if (s.mode === 'choice') { const a = player[s.choice], id = typeof a === 'function' ? a(s) : a; if (!s.options.some(o => o.id === id)) throw new Error(`the player answers ${id} to ${s.choice}, which offers ${s.options.map(o => o.id)}`); s.choose(id); }
   else if (s.mode === 'letting' || s.mode === 'card' || s.mode === 'winter' || s.mode === 'beat') s.go();
 }
-/** One whole game. cheap: win the job whatever the price, to test what comes after. watch(s, at) sees every step as it starts, and a hands-on job about every half second. */
-export function play({ job, how }, { level = 'foreman', seed = 1, bid = how.bid, player = {}, hands = 1, cheap = true, watch } = {}) {
+/** One whole game. cheap: win the job whatever the price, to test what comes after. watch(s, at) sees every step as it starts. during(s, at) sees a hands-on job about every half second after that. */
+export function play({ job, how }, { level = 'foreman', seed = 1, bid = how.bid, player = {}, hands = 1, cheap = true, watch, during } = {}) {
   const s = job.rules(), p = { ...how.careful, ...player };
   s.begin(level, seed); s.submit(bid);
   if (cheap) for (const b of s.bids) if (b.who) b.amount += 400_000;
@@ -36,7 +36,7 @@ export function play({ job, how }, { level = 'foreman', seed = 1, bid = how.bid,
   while (s.mode !== 'end' && s.mode !== 'lost') {
     if (++steps > 400_000) throw new Error(`stuck in ${s.mode} ${s.choice ?? s.card ?? ''}`);
     const at = s.mode + ':' + (s.choice ?? s.beat?.what ?? s.card ?? '') + (s.task?.kind ?? '');
-    if (seen.at(-1) !== at) { seen.push(at); looked = steps; watch?.(s, at); } else if (s.task && steps - looked >= 15) { looked = steps; watch?.(s, at); }
+    if (seen.at(-1) !== at) { seen.push(at); looked = steps; watch?.(s, at); } else if (during && s.task && steps - looked >= 15) { looked = steps; during(s, at); }
     turn(s, p); s.step(1 / 30, s.mode === 'task' ? how.hand(s, hands) : STILL);
   }
   return { s, seen, steps };

@@ -22,7 +22,7 @@ for (const { job, how } of ALL) {
   const task = s => { const w = W.task(s, s.task), l = W.live(s, s.task); assert.ok(l.f >= 0 && l.f <= 1, s.task.kind + ' meter at ' + l.f); return [w.title, w.how, l.text, ...w.keys.flatMap(k => [k.label, k.say ?? k.label])]; };
   const watch = (s, step) => {
     const met = [], at = name + ' ' + step;
-    if (s.mode === 'choice') { const c = W.choice(s, s.choice); met.push(c.title, c.text); if (c.warn) good(c.warn, at + ' warning'); rule(c.spec, at); for (const o of s.options) { assert.ok(Number.isInteger(o.days), `${at}: ${o.id} takes part of a day`); assert.ok(c.options[o.id], `${at} has no words for ${o.id}`); met.push(...c.options[o.id].filter(t => t !== undefined)); } }
+    if (s.mode === 'choice') { const c = W.choice(s, s.choice); met.push(c.title, c.text); if (c.warn) good(c.warn, at + ' warning'); rule(c.spec, at); for (const o of s.options) { assert.ok(Number.isInteger(o.days), `${at}: ${o.id} takes part of a day`); assert.ok(c.options[o.id], `${at} has no words for ${o.id}`); met.push(...c.options[o.id]); const time = o.time ?? c.times?.[o.id]; if (time !== undefined) met.push(time); } }
     if (s.mode === 'card') { const c = W.card(s, s.card); assert.notEqual(c.title, s.card, 'no words for card ' + s.card); met.push(c.title, c.text); if (c.who) met.push(E.WHO[c.who] ?? c.who); rule(c.spec, at); }
     if (s.mode === 'beat') assert.ok(Number.isInteger(s.beat.days), `${at} takes ${s.beat.days} days. The calendar only knows whole ones`); if (s.mode === 'beat' && s.beat.secs >= .7) met.push(W.doing(s, s.beat));
     if (s.mode === 'task') met.push(...task(s));
@@ -33,7 +33,7 @@ for (const { job, how } of ALL) {
 
   test(`${name}: every step of 600 games has words, and the diary can tell all of it`, () => {
     for (let seed = 0; seed < 600; seed++) {
-      const { s } = play({ job, how }, { level: LEVELS[seed % 3], seed, player: seed % 4 ? anything(how, random(seed * 13 + 5)) : {}, hands: seed % 5 ? 1 : 0, watch });
+      const { s } = play({ job, how }, { level: LEVELS[seed % 3], seed, player: seed % 4 ? anything(how, random(seed * 13 + 5)) : {}, hands: seed % 5 ? 1 : 0, watch, during: watch });
       for (const e of s.diary) { const line = W.diary(s, e); if (line === '') continue; assert.notEqual(line, e.what, 'the diary has no line for ' + e.what); good(line, `${name} diary ${e.what}`); }
       const e = W.ending(s, s.result.ending); good(e.title, s.result.ending); good(e.text, s.result.ending); for (const m of W.marks(s)) for (const t of [m.title, ...m.lines]) good(t, name + ' marks'); assert.deepEqual(W.marks(s).map(m => m.title), W.marked, name + ': the board and the last page name the marks differently');
       const sum = s.diary.reduce((n, e) => n + e.cost + e.days * s.book.daily, 0); assert.ok(Math.abs(sum - s.spent) < 5, `${name} ${seed}: the diary adds to ${sum}, the books say ${s.spent}`);
@@ -71,14 +71,14 @@ for (const { job, how } of ALL) {
       assert.equal(s.result.bridge, 100, at); assert.equal(s.caught, 0, at); assert.equal(s.defects.length, 0, at); assert.ok(Math.abs(last - s.result.profit) <= 100, `${at}: ${last} against ${s.result.profit}`);
     }
   });
-  test(`${name}: idle hands still get to the end`, () => { for (const level of LEVELS) for (const player of [how.careful, how.rushed]) for (let seed = 0; seed < 4; seed++) assert.equal(play({ job, how }, { level, seed, hands: 0, player, watch }).s.mode, 'end'); });
+  test(`${name}: idle hands still get to the end`, () => { for (const level of LEVELS) for (const player of [how.careful, how.rushed]) for (let seed = 0; seed < 4; seed++) assert.equal(play({ job, how }, { level, seed, hands: 0, player, watch, during: watch }).s.mode, 'end'); });
   test(`${name}: a careful player meets every hands-on job the browser test expects`, () => {
     const met = new Set(); play({ job, how }, { watch: s => { if (s.task) met.add([s.task.kind, s.task.where].filter(Boolean).join('-')); } }); assert.deepEqual([...met].sort(), [...how.tasks].sort());
   });
   test(`${name}: the same seed plays the same game, however long anybody looks at it`, () => {
     // The page reads the options and the words again and again, so chance has no place in offers(), right(), skips() or the words.
     const look = s => { for (let i = 0; i < 50; i++) { if (s.mode === 'choice') { s.options; if (i % 10 === 0) W.choice(s, s.choice); } s.onCourse; } if (s.mode === 'card') W.card(s, s.card); if (s.task) { W.task(s, s.task); W.live(s, s.task); } W.strip(s); };
-    for (const level of LEVELS) for (const player of [how.careful, how.rushed]) { const a = play({ job, how }, { level, seed: 9, player }).s, b = play({ job, how }, { level, seed: 9, player, watch: look }).s; assert.equal(a.spent, b.spent, level); assert.deepEqual(a.diary, b.diary); }
+    for (const level of LEVELS) for (const player of [how.careful, how.rushed]) { const a = play({ job, how }, { level, seed: 9, player }).s, b = play({ job, how }, { level, seed: 9, player, watch: look, during: look }).s; assert.equal(a.spent, b.spent, level); assert.deepEqual(a.diary, b.diary); }
   });
   test(`${name}: every hands-on job has a button, for anybody who can't point`, () => {
     for (const player of [how.careful, how.rushed]) play({ job, how }, { player, watch: s => { if (s.task) assert.ok(W.task(s, s.task).keys.length, s.task.kind + ' has none'); } });
