@@ -148,7 +148,7 @@ await check('a page that fails to draw is tried again, and never taken as shown'
 });
 
 /** A pretend phone, on the clock the game reads: how long a frame takes with these sharpness and shadows. */
-const PHONE = ([base, pixels, shade]) => { let clock = 0; const real = requestAnimationFrame.bind(window); window.extra = 0; window.at = () => clock; window.frame = 0; window.requestAnimationFrame = go => { const w = window.job?.world; if (!w) return real(go); window.frame = Math.ceil((base + pixels * (w.scale / 2) ** 2 + (w.shade ? shade : 0) + extra) / 16.67 - .01) * 16.67; clock += window.frame; return setTimeout(() => go(clock), 0); }; };
+const PHONE = ([base, pixels, shade]) => { let clock = 0; const real = requestAnimationFrame.bind(window); window.extra = 0; window.at = () => clock; window.frame = 0; window.requestAnimationFrame = go => { const w = window.job?.world; if (!w) return real(go); clock ||= performance.now(); window.frame = Math.ceil((base + pixels * (w.scale / 2) ** 2 + (w.shade ? shade : 0) + extra) / 16.67 - .01) * 16.67; clock += window.frame; return setTimeout(() => go(clock), 0); }; };
 await check('a slow phone keeps time, is helped within seconds, and is helped again on a heavier job', { width: 390, height: 844, scale: 2, before: [PHONE, [30, 160, 40]] }, async page => {
   const run = async s => { const t = await page.evaluate(() => at()); await page.waitForFunction(([t, s]) => at() - t > s * 1000, [t, s], { polling: 20 }); };
   await run(4); const a = await page.evaluate(() => [at(), job.sim.clock]); await run(6); const b = await page.evaluate(() => [at(), job.sim.clock]); assert.ok(Math.abs((b[1] - a[1]) / (b[0] - a[0]) * 1000 - 1) < .05, `${((b[1] - a[1]) / (b[0] - a[0]) * 10000).toFixed(1)} s of game in 10`);

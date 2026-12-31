@@ -114,8 +114,9 @@ function tick(dt: number, hands?: Input, still = hud.reading) {
 }
 /** Drop the sharpness, then the shadows, on a phone that can't keep up. Anything that makes no difference goes back the way it was:
  *  something else sets the pace then, such as a battery saver. Each job is judged afresh, but what an earlier one showed was worth dropping stays dropped.
- *  It decides after 90 frames, or 2.5 seconds if they're slow, and leaves out the longest, which may be something loading. Over a second is a hidden tab. */
-let frames = 0, spent = 0, worst = 0, before = 0, step: 'sharp' | 'shade' | 'done' = 'sharp';
+ *  It decides after 90 frames, or 2.5 seconds if they're slow, and leaves out the longest, which may be something loading. Over a second is a hidden tab. A job's
+ *  first five frames don't count, here and in load(): the place has only just been built. */
+let frames = -5, spent = 0, worst = 0, before = 0, step: 'sharp' | 'shade' | 'done' = 'sharp';
 function pace(ms: number) {
   if (step === 'done' || ms > 1000 || hud.reading || away || ++frames < 1) return; spent += ms; worst = Math.max(worst, ms); if (frames < 90 && (spent < 2500 || frames < 8)) return;
   const mean = (spent - worst) / (frames - 1), helped = !before || mean < before * .92; frames = spent = worst = 0;
