@@ -4,11 +4,13 @@ A 3D game that runs in a web browser. You bid on a bridge job. The lowest price 
 
 Level 1 is Tittle Bridge, near Canso, Nova Scotia, and it's called **the crane on the wrong side**. Your crane is on the mainland. The yard is on the island. There is one old bridge between them. Then come the inspections, the pours, and the rule that no deck goes down between 15 November and 15 April without written approval.
 
+Level 2 is Cheverie Creek, on the shore road in Hants County. Two old wooden boxes come out from under the road, one big aluminum pipe goes in, and the tide goes back into the salt marsh. You shut the last gap in the dam, bring up the gravel beside the pipe, and let the sea in at the end.
+
 It's a teaching version. The rules are real and quoted word for word. The prices are made up. The game says which is which, under "What's real, what's made up". It isn't engineering advice.
 
 ## Play it
 
-Play it at **[lowbidder.fakkeldy.ca](https://lowbidder.fakkeldy.ca)**, on a phone or a computer.
+Play it at **[lowbidder.fakkeldy.ca](https://lowbidder.fakkeldy.ca)**, on a phone or a computer. That copy may have fewer jobs than this one.
 
 To run your own copy, you need [Node](https://nodejs.org) 22.6 or newer to build it, and nothing but a browser to play it.
 
