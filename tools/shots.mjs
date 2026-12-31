@@ -9,7 +9,7 @@ const [out = 'test-results/shots', size = '1280x800', who = 'careful', level = '
 mkdirSync(out, { recursive: true });
 const { browser, page, problems } = await open({ width, height, touch: width < 700, scale: width < 700 ? 2 : 1, query: 'manual&mute&seed=7&job=' + id });
 let n = 0; const seen = new Set();
-const snap = async name => { n++; if (!want || want.some(w => name.includes(w))) await page.screenshot({ path: `${out}/${String(n).padStart(2, '0')}-${name.replace(/[^a-z0-9-]/gi, '_')}.png` }); };
+const snap = async name => { n++; if (!want || want.some(w => name.includes(w))) await page.screenshot({ animations: 'disabled', path: `${out}/${String(n).padStart(2, '0')}-${name.replace(/[^a-z0-9-]/gi, '_')}.png` }); };
 await page.evaluate(() => job.advance(2)); await snap('title');
 /** Turn a page. */
 const turn = async (sel, name) => { await click(page, sel); await page.waitForTimeout(100); await page.evaluate(() => job.advance(.3)); await snap(name); };

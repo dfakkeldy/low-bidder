@@ -43,7 +43,7 @@ a { color: var(--green); }
 details.rule { margin: 6px 0 -8px; font-size: 14px; } details.rule summary { cursor: pointer; font-weight: 600; color: var(--green); padding: 12px 0 13px; } details.rule blockquote { margin: 0 0 8px; padding: 10px 12px; background: var(--paper2); border-radius: 8px; } details.rule cite { display: block; margin-top: 6px; font-style: normal; color: var(--soft); font-size: 13px; }
 .stamp { float: right; margin: 0 2px 6px 12px; padding: 5px 9px 3px; border: 3px solid currentColor; border-radius: 6px; font: 800 15px/1 Head; letter-spacing: .05em; transform: rotate(7deg); color: var(--green); animation: thump .28s cubic-bezier(.2, 1.500, .5, 1) both; } .stamp.no { color: var(--bad); transform: rotate(-6deg); } .stamp ~ h2 { text-wrap: pretty; }
 /* A page doesn't take a press in its first half second (SETTLE in ui.ts), and looks it. */
-@keyframes ready { from, 70% { opacity: .5; } }
+@keyframes ready { from, 70% { opacity: .6; } }
 .sheet .btn, .sheet .opt, .sheet .tender, .doing button { animation: ready .5s; }
 @keyframes thump { from { scale: 1.9; opacity: 0; } }
 

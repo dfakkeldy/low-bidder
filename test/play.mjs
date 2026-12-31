@@ -86,7 +86,7 @@ const results = await Promise.all(kinds.map(async kind => {
     }
     if (chances && !doubles) throw new Error('no second tap came soon enough, so a double tap went untested');
   } catch (e) { err = e.message; }
-  await wait(600); await page.screenshot({ path: `test-results/play/${job}-${kind}.png` });
+  await wait(600); await page.screenshot({ animations: 'disabled', path: `test-results/play/${job}-${kind}.png` });
   const end = await page.evaluate(() => { const s = job.sim; return { mode: s.mode, at: s.choice ?? s.card ?? '', ending: s.result?.ending, profit: s.result?.profit, bridge: s.result?.bridge, slips: s.diary.filter(d => d.kind === 'bad' || d.kind === 'caught').map(d => d.what), scale: job.world.scale }; });
   // From the last page to the board, with the result on it, back through the job to the title, and again after the page is loaded afresh.
   if (!err && end.mode === 'end') try {
