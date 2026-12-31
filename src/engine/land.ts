@@ -60,14 +60,15 @@ const clamp = T.MathUtils.clamp;
 export const smooth = (a: number, b: number, n: number) => { n = clamp((n - a) / (b - a), 0, 1); return n * n * (3 - 2 * n); };
 /** How far a point is from a line, and how far along the line that is. */
 export function near(line: XZ[], x: number, z: number, close = false) {
-  let best = 1e9, at = 0, run = 0;
+  // This is most of the work of building a place, so distances are compared squared and there's one square root at the end.
+  let best = 1e18, at = 0, run = 0, a = line[close ? line.length - 1 : 0];
   for (let i = close ? 0 : 1; i < line.length; i++) {
-    const a = line[(i + line.length - 1) % line.length], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-    const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-    if (d < best) { best = d; at = run + t * Math.sqrt(l2); }
-    run += Math.sqrt(l2);
+    const b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], px = x - a[0], pz = z - a[1], l2 = dx * dx + dz * dz || 1, long = Math.sqrt(l2);
+    let t = (px * dx + pz * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - dx * t, ez = pz - dz * t, d2 = ex * ex + ez * ez;
+    if (d2 < best) { best = d2; at = run + t * long; }
+    run += long; a = b;
   }
-  return { d: best, at };
+  return { d: Math.sqrt(best), at };
 }
 function inside(poly: XZ[], x: number, z: number) {
   let odd = false;
@@ -88,7 +89,8 @@ export interface Terrain {
 /** The lie of the land, with nothing drawn. The job's own models stand on it. */
 export function terrain(map: LandMap): Terrain {
   const rise = map.rise ?? rocky;
-  const inland = (x: number, z: number) => { const d = Math.min(...map.shores.map(s => near(s, x, z, true).d)); return map.shores.some(s => inside(s, x, z)) ? d : -d; };
+  let lastX = NaN, lastZ = NaN, lastD = 0;             // The ground asks about the same spot twice running.
+  const inland = (x: number, z: number) => { if (x === lastX && z === lastZ) return lastD; let d = 1e9; for (const s of map.shores) d = Math.min(d, near(s, x, z, true).d); lastX = x; lastZ = z; return lastD = map.shores.some(s => inside(s, x, z)) ? d : -d; };
   const roadAway = (x: number, z: number) => Math.min(...map.roads.map(r => near(r.line, x, z).d));
   const height = (x: number, z: number) => {
     const d = inland(x, z); let y = rise(d, x, z);
