@@ -52,3 +52,6 @@ export interface Job<S extends Sim = Sim> {
   words: Words<S>; facts: Facts;
   place(stage: Stage): Place<S>;                   // Build the picture. Called when the job is picked.
 }
+
+/** Where a finger points along the work: u from 0 to 1, and v from 0 to 1 across it. */
+export interface Spot { u: number; v: number }
