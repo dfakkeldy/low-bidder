@@ -162,8 +162,8 @@ export class Hud {
       <div class="row"><header><h3>${D.work}</h3><span class="num">${W.money(k.work)}</span></header><p class="quiet">${R.work}</p></div>
       ${k.rows.map(r => `<div class="row"><header><h3 id="row-${r.id}">${R.rows[r.id].title}</h3><span class="num" data-n="${r.id}"></span></header>${seg(r.id, r.options.map(o => [o.v, ...R.rows[r.id].options[o.v]] as const), R.rows[r.id].two)}</div>`).join('\n      ')}
       <div class="row"><header><h3 id="row-spare">${D.spare}</h3><span class="num" data-n="spare"></span></header>${seg('spare', k.spares.map((n, i) => [i, D.spares(n)] as const))}</div>
-      <div class="row"><header><h3><label for="margin">${D.margin}</label></h3><span class="num" data-n="margin"></span></header><input id="margin" type="range" min="0" max="16" step="0.5" value="${b.margin}"></div>
-      <div class="deal"><div class="sum"><span>${D.total}</span><b data-n="total"></b></div><button class="btn" data-send>${D.send}</button></div></div></section>`);
+      <div class="deal"><div class="row"><header><h3><label for="margin">${D.margin}</label></h3><span class="num" data-n="margin"></span></header><input id="margin" type="range" min="0" max="16" step="0.5" value="${b.margin}"></div>
+        <div class="sum"><span>${D.total}</span><b data-n="total"></b></div><button class="btn" data-send>${D.send}</button></div></div></section>`);
     const set = (id: string, v: string) => { n.querySelector(`[data-n=${id}]`)!.textContent = v; };
     const show = () => {
       const base = costOf(k, b), total = priceOf(k, b);
@@ -174,7 +174,7 @@ export class Hud {
     n.querySelectorAll<HTMLElement>('[data-seg] button').forEach(x => x.onclick = () => { const id = x.parentElement!.dataset.seg!; b[id] = id === 'spare' ? +x.dataset.v! : k.rows.find(r => r.id === id)!.options.find(o => String(o.v) === x.dataset.v)!.v; show(); this.say.textContent = `${D.total} ${W.money(priceOf(k, b))}`; });
     n.querySelector<HTMLInputElement>('#margin')!.oninput = e => { b.margin = +(e.target as HTMLInputElement).value; show(); };
     n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers(); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.leave();
-    show(); this.put(n, `${D.title}. ${D.sub}`);
+    show(); this.put(n, `${D.title}. ${D.sub}`); const box = n.querySelector('.in')!, deal = n.querySelector('.deal')!; this.live = () => { deal.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 12); };
   }
   private letting() {
     const s = this.s, L = W.LETTING, n = el(`<section class="sheet"><div class="in"><h2>${L.title}</h2><ol class="bids">${s.bids.map(() => '<li class="wait">.</li>').join('')}</ol><div data-out></div></div></section>`), rows = [...n.querySelectorAll('li')];
