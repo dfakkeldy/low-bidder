@@ -2,6 +2,7 @@ import * as T from 'three';
 import { many, pebble, randomSequence, weather, type XYZ } from './art.ts';
 import type { Job, Spot } from './job.ts';
 import { clamp, type Sim } from './sim.ts';
+import { hush } from './sound.ts';
 
 /** Pixels at each edge that the words cover. */
 export interface Layout { w: number; h: number; top: number; right: number; bottom: number; left: number }
@@ -56,7 +57,7 @@ export class World {
 
   /** Clear the last job away and build this one's picture. */
   load(job: Job<any>, _s: Sim) {
-    this.clear(); const scene = this.scene = new T.Scene(); weather.snow.value = weather.storm.value = 0;
+    this.clear(); const scene = this.scene = new T.Scene(); weather.snow.value = weather.storm.value = 0; hush();
     this.place = job.place({ scene, shake: n => { this.jolt = Math.max(this.jolt, n); }, burst: (...a) => this.burst(...a) });
     const N = 90; this.spray = { mesh: many(scene, pebble, N, new T.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }), false), v: [], p: [], life: Array(N).fill(0) }; for (let i = 0; i < N; i++) { this.spray.v.push(new T.Vector3()); this.spray.p.push(new T.Vector3()); }
     this.view = shot(0, 3, 0, 24, 12, 70, 20); this.turn = { yaw: 0, pitch: 0, zoom: 1 }; this.key = ''; this.jolt = 0;

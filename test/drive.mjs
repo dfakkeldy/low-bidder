@@ -9,6 +9,7 @@
 //   tasks            every hands-on job a careful player meets, as kind or kind-where
 //   look             a page of the folder, and what a sharp reader has to be able to find there
 //   hints            what nobody may say above Apprentice (never), and until when (before)
+//   leans            false if no job that ends in a card is worked by holding Space. The keyboard test leans on it to see that the card stays up.
 //   names            sha256 of a word, in lower case, that would name a real contractor
 import { readdirSync } from 'node:fs';
 import { JOBS } from '../src/board.ts';
