@@ -54,7 +54,7 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 - `src/engine/land.ts` draws the country from a `LandMap`: shores, brooks, tide, roads, trees, houses. `rigs.ts` has the machines and people, and `kit.ts` the pieces most sites need.
 - Each fault can be seen where its cause is.
 - Sound: set `hum` each frame in `draw` for engines, wind and water. The names `Sound.event` knows are in `src/engine/sound.ts`. A job's own go in `sounds` in its `index.ts`, made with `tone` and `noise`.
-- Keep a frame under about 250 draws and 250,000 triangles.
+- Keep a frame under about 250 draws and 500,000 triangles.
 
 ## Night, seasons and tides
 
