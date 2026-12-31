@@ -87,3 +87,125 @@ Nothing in the game depends on these.
 - Whether the steel bridge the province bought in 2016 for Tittle Bridge is the one standing there.
 - Whether the real bridge has a concrete deck.
 - The real tender documents.
+
+## Level 2: Cheverie Creek
+
+Checked 31 December 2026 (Halifax time). Public sources only. The rules and the story are in `src/jobs/cheverie/facts.ts`.
+
+**The monitoring reports** are on the province's list. Give the title, date and page:
+
+- [the list as it was in November 2006](https://web.archive.org/web/20061124134333/http://gov.ns.ca/tran/enviroservices/enviroSaltMarsh.asp), for the report made before the job
+- [the list as it was in October 2008](https://web.archive.org/web/20081011233648/http://www.gov.ns.ca/tran/enviroservices/enviroSaltMarsh.asp), for the Year 1 report
+- [the list today](https://novascotia.ca/tran/works/enviroservices/envirosaltmarsh.asp), for the Year 7 report
+
+### The rules
+
+| In the game | Document |
+|---|---|
+| Spec book | The same January 2026 manual as level 1 |
+| Watercourse Standard | Nova Scotia Watercourse Alterations Standard, version 2, 1 June 2015. It's printed in the same PDF as Appendix B |
+| Wetland policy | [Nova Scotia Wetland Conservation Policy](https://novascotia.ca/nse/wetland/docs/Nova.Scotia.Wetland.Conservation.Policy.pdf), September 2011, revised October 2019 |
+| The maker's guide | [An assembly guide for aluminum plate pipe](https://www.conteches.com/media/mjhfwpuk/alsp-round-assembly-guide.pdf). It's one maker's guide. Who made the real pipe wasn't found |
+
+To check every quote on both levels, make `spec.txt` and `permit.txt` as above. These two go without `-layout`, because the maker's guide has two columns:
+
+```bash
+pdftotext Nova.Scotia.Wetland.Conservation.Policy.pdf policy.txt
+```
+
+```bash
+pdftotext alsp-round-assembly-guide.pdf guide.txt
+```
+
+```bash
+node --experimental-strip-types tools/quotes.mjs spec=spec.txt permit=permit.txt standard=spec.txt policy=policy.txt guide=guide.txt
+```
+
+Things to know about them:
+
+- This is **today's** manual again. The province's own copy from [24 December 2005](https://web.archive.org/web/20051224223413id_/http://www.gov.ns.ca/tran/publications/standard.pdf), the month the real pipe went in, was read beside it. The 400 mm, the thin layers, the shape, the ban on dumping and the ban on frozen gravel are in both, word for word. The strings are in both, but in 2005 only "at the Engineer's discretion". The rule on whose risk a storm is had no exception for "Force Majeures" then. The rule on weather the Contractor could have predicted wasn't there, and neither were the bolt check, the maker's person and letter, the salt sheet and the pipe's own year. The folder says so beside each one. In 2005 the province didn't have to take the lowest bid either: "the lowest or any Tender will not of necessity be accepted".
+- **The 110 mm** is the game's sum: 2% of a rise of 5.5 m. The rule says "± 2% of the rise".
+- **Fixing a lean.** The province's book doesn't say how. The maker's guide does, and it means the side the pipe leans to. The 400 mm still holds. The same guide allows about 600 mm between the sides. The province's number is tighter, so the game uses it.
+- **How strong a dam** is about rain, and the Standard's rules here were written for small jobs. It says nothing about tide, so a dam can meet it and still go under. It's in the folder with a line that says so, and not at the dam choice. That one shows the rule about having the design approved. The Standard is printed in the book "for information only", so the game says the approval decides. The Standard's next item wants dams of gravel bags "faced with plastic", so these are.
+- **No machine on the pipe till there's a metre over it.** The same clause 5.4 wants at least 1000 mm of cover before a machine works over a pipe wider than 2500 mm. The game has that in a caption and in the picture, and doesn't quote it.
+- **Where a rule opens on a card,** it's the one that covers what the card says. Mud under the pipe opens the rule on having the hole inspected, and mud in the gravel the one on having it approved before it's covered. The rule on digging twice is only about who pays.
+- **The drawing of the dams.** The book wants a design for a cofferdam approved before it's built. That the Engineer's stamp leaves the height at your risk is the game's.
+- **Bad weather and bad luck** (Division 1, Section 3, clause 48.1). A tide is in a table a year ahead. Whether a wind on top of it counts is an argument, and the game says so. No choice rests on it.
+- **Winter work.** The January 2026 book asks for a plan for earthwork after 1 November. It isn't clear whether that covers a pipe. The game leaves it out.
+- **The warranty** is one year, from the pipe section. Level 1's bridge gets two more as a "New Structure". The book doesn't say whether a big pipe is one.
+- **Slate** is from the section on armour rock, so the drawing calls for armour rock. **Digging it twice** is from the section on digging for bridges.
+- The bolt rule gives no torque figure, so the game doesn't either.
+- The two lines from the wetland policy are a rule and its first exception. They're shown together in the folder. On a card the rule stands alone, so it stops before "except:" and its reference says that exceptions follow. The policy tells the government what to approve. That the marsh isn't a yard is in the letter, which is made up.
+
+### What happened at Cheverie Creek
+
+| What the game says | Source |
+|---|---|
+| A timber bridge until 1960, then rock, two wooden boxes and a flap gate. The new pipe: an aluminum ellipse, 9.2 m wide, 5.5 m high, 30 m long, December 2005. The opening went from 4.7 to 32.6 square metres | Pre-construction monitoring report for the transportation department, July 2006, pages 1, 4 to 7 and 149 |
+| Picked in 2001 as the marsh to bring back | [Gulf of Maine Times, summer 2006](https://web.archive.org/web/2006/http://www.gulfofmaine.org/times/summer2006/visionary.html) |
+| The tender: replace "the existing timber bridge at Cheverie Creek", with a temporary crossing, before the end of the year | [Province of Nova Scotia, 12 August 2005](https://news.novascotia.ca/en/2005/08/12/tender-called-bridge-replacement-hants-county). No source says outright that it's this job. The road, the creek and the year match |
+| One lane on Route 215 from 20 November to 9 December 2005, with lights day and night | [Province of Nova Scotia, 18 November 2005](https://news.novascotia.ca/en/2005/11/18/weekly-traffic-advisories). It doesn't name Cheverie. The road, the dates and the work fit |
+| Work had begun on a contract worth $1,075,000 | Province of Nova Scotia, November 2005 |
+| 37.8 cm of snow on 9 December 2005 | [Environment and Climate Change Canada, Avondale](https://climate.weather.gc.ca/climate_data/bulk_data_e.html?format=csv&stationID=6921&Year=2005&Month=12&Day=1&timeframe=2), 16 km away. The link downloads the table for 2005. The page that used to show it now sends you to a search |
+| The one lane kept on to 15 December | [Province of Nova Scotia, 9 December 2005](https://news.novascotia.ca/en/2005/12/09/weekly-traffic-advisories). Nobody says the snow did it |
+| A tide of 7.76 m in the first autumn, and an estimated 39.2 hectares under water. 47 ducks in six counts | Year 1 monitoring report, 2007, pages 23, 60, 61, 82 and 83 |
+| 7 ducks in eight counts, the year before | The July 2006 report, page 150. Six of the seven were seen on one October morning in 2005. The counts after the job ran from May to October 2006 |
+| Big tides and storms taking stone and fill off the bay side of the causeway from 2009, which the monitors called "external to the restoration project". 43 hectares of marsh by 2012, where there had been about five | Year 7 monitoring report, March 2013 |
+| Stone round both ends of the pipe replaced between 2010 and 2012, and a hole in the fill beside the marsh end in March 2013. No cause given | Year 7 monitoring report, March 2013, pages x, 109 and 111. Kept apart from the line above on purpose: the monitors' words were about the sea side |
+| "An excellent example of how habitat banking can work in Canada" | [Fisheries and Oceans Canada, 2012](https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/347440.pdf), section 4.2. The cover says 2012. Its own citation says 2011 |
+
+**Where they don't agree.** Every report says an ellipse of 9.2 by 5.5 m, but a full one that size has an opening of 39.7 square metres, not 32.6. The marsh consultant, whose firm wrote the monitoring reports, says on [its own page](https://www.cbwes.com/work/project-cheverie) that an "open bottom culvert" went in. That might explain the smaller number. One newspaper calls it an arch. A photograph from December 2005 shows the plates curving back under at the water, so the game draws a closed ellipse. The closed floor, its height, the bed under it and the fault where the floor comes up all rest on that reading. The 39.2 hectares is the first report's figure. The Year 7 report, with a better map, makes the same tide 48.4. For summer 2012 the Year 7 report gives a range of 4.01 m on the bay side and 3.75 m up the creek (page 46), but the lows in its own Table 4 (4.55 and 4.6) don't fit that. The game uses summer 2010.
+
+### The heights
+
+The papers in the game use the old sea-level scale the reports use (CGVD28).
+
+| Height | m | Source |
+|---|---|---|
+| Road over the pipe | 8.7 | [Public lidar](https://datacube.services.geo.ca/stac/api/collections/hrdem-mosaic-1m), Natural Resources Canada, raised 0.65 m to the old scale |
+| A large high tide at Hantsport, 10 km south ("higher high water, large tide") | 7.78 | [Canadian Hydrographic Service](https://api-iwls.dfo-mpo.gc.ca/api/v1/stations/5cebf1df3d0f4a073c4bbc5e/metadata) |
+| The highest tide predicted at Hantsport | 8.06 | The same |
+| Average high tide at Hantsport | 6.01 | The same |
+| Most of the marsh floods above this | 5.5 | Year 7 report, page 47 |
+| Lowest water on the site gauges, summer 2010 | 3.07 in the bay-side pool, 3.50 up the creek | Year 5 monitoring report, Table 3, and again in the Year 7 report, Table 4, page 53. The game uses 3.2 |
+| Highest, the same summer | 7.70 and 7.40 | The same |
+| Top of the pipe | about 5.9 | Worked out from the lidar and a photograph from 2006. It could be half a metre out |
+
+The sea at Hantsport ranges about 11.5 m on an average tide. The gauges at the pipe saw 4.63 m on the bay side and 3.9 m up the creek in summer 2010, because the pools there never empty. The game uses the smaller one.
+
+### What goes wrong, and why
+
+| What the game shows | Source |
+|---|---|
+| A pipe that goes lopsided when the ground on one side is badly packed | US Federal Highway Administration, [Culvert Repair Practices Manual, Volume 2](https://intrans.iastate.edu/app/uploads/sites/10/2019/01/PB95220950.pdf), May 1995, page B-162 |
+| A lean gets worse as you fill, if nobody corrects it (written about arches) | The same manual, [Volume 1](https://rosap.ntl.bts.gov/view/dot/58545/dot_58545_DS1.pdf), page 3-35, read in the web.archive.org copy |
+| Water working along the outside of a pipe and taking the ground with it | Volume 1, page 2-5 |
+| The usual summer dates for work in a creek are 1 June to 30 September, and they don't cover water the tide reaches | [Fisheries and Oceans Canada, Timing windows](https://www.dfo-mpo.gc.ca/pnw-ppe/timing-periodes/index-eng.html), Nova Scotia entry, page dated 20 October 2026 |
+
+### What's made up or simplified
+
+The game's own list is `MADE_UP` in `src/jobs/cheverie/facts.ts`, and a player can read it from the title screen and the last page. In more detail:
+
+- **The tide table.** Two waves added together, so big tides come about every two weeks. The highest it prints is 7.5. The wind can add up to 0.8 m, and that's invented. Together they reach 8.3, which is above the highest water recorded on the marsh side (7.76). One odd reading on the bay side, on 25 November 2007, says 8.37.
+- **The dams.** The three heights, their prices and the bags. The table beats the low one from day 7 to day 11. A crew that shuts the gap by then is told so, and waits for smaller tides before it digs. All that water leaves is mud. After that, the low one goes under on the first day the table beats it with a hole open behind it, which is day 23 for most crews. The big tide the game asks about comes on the day the table has it, or soon after midnight that day, and stops whatever is going on.
+- **How a pipe behaves.** How fast it leans, that it leans further on a bed that was rolled hard, and that it folds when one side is a metre ahead. We found no number for any of them. Reading the rule's 2% as how far the top may go sideways is ours.
+- **The bank.** That it's softer on one side low down, and on the other further up. So is one load in seven coming too wet.
+- **The maker's 60 mm.** The highway book only has the 2%.
+- **The gravel.** 28 layers of 200 mm, the first eight packed by hand under the curve, from gravel left in the hole with the bed. 200 mm is the most a layer may be before it's packed. Packed, it's less, so a real job would take more of them.
+- **The power line.** The real road has one. That the power company takes it down past the job first is invented.
+- **The road.** It's shut at the hole, with one lane round the job under lights. We don't know how the real way round ran.
+- **Places.** The pit on the Windsor road, the slate bank and the hay field for rent.
+- **Frost.** The gravel starts to freeze on 8 November, every year.
+- **Salt.** Whether Route 215 is salted wasn't checked. Road salt can corrode aluminum. That it gets through in eight years is invented.
+- **The marsh.** The score and how fast it greens up are invented. The real one took years.
+- **When faults show.** Every date is invented. The hard bed and the salt wait until after the year is up.
+
+### What we looked for and couldn't confirm
+
+Nothing in the game depends on these.
+
+- The real tender documents, drawings and permits, and the other bidders.
+- How the tide was kept out, and which side the gravel came from.
+- The pipe's maker, plate thickness and bolts, and how deep its floor is.
+- A source that says outright that the "timber bridge" in the tender and the culvert are the same job.
+- Whether anybody was hurt on the real job. No source mentions an injury, and none says there wasn't one.

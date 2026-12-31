@@ -30,6 +30,17 @@ Tittle Bridge, the only road to Durrell's Island. The crane is on the mainland a
 - **The date.** No deck from 15 November to 15 April without written approval. A clean job beats the date. A collapsed bridge runs you into it.
 - **The warranty.** One year, and two more for a new structure. Frost, washouts and sinking fill come back inside it, on your bill. Rust takes longer. It comes through after the warranty has run out, and then the province pays and the island drives on it. The game shows you both, and lets you think about it.
 
+## Level 2: all on one side
+
+Cheverie Creek, on the shore road in Hants County. Two old wooden boxes let a trickle of tide into a salt marsh. One big pipe of thin aluminum plate takes their place.
+
+- **The dilemma.** The gravel beside the pipe has to come up evenly, never more than two layers ahead on one side. The gravel pit is at this end of the road. This side can take four layers a day, and the far side gets about two, round by the lights. The folder has both numbers on one page and the rule on another. Your own estimator priced tipping it all from this end.
+- **What it costs.** Keep the rule and you pay for trucks that stand and wait. Break it and the pipe leans, or folds. Hauling a heap to the far side before you start costs less than either.
+- **The strings.** The player brings up the gravel by hand, and strings hung in the pipe show how far it has moved. It leans away from the high side, and more gravel on the side it leans to brings it back.
+- **The sea.** The tide table in the folder is the one the game plays. The lowest dam is under some of those tides, and a wind can lift one over the middle dam. It never comes with a tide the table didn't give.
+- **The marsh.** It's the third mark. Mud, ruts, dirty water and a dam that goes all at once each take some of it. The game says so when it happens. If it was something you did when nobody was looking, it waits for the last walk round.
+- **The real job.** Nothing we found says the real pipe was ever filled unevenly. The game says that too.
+
 ## Tone
 
 - **Plain, dry and fair.** Short sentences. No long dashes. No jokes at anybody's expense.
