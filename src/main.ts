@@ -1,5 +1,6 @@
 import { JOBS } from './board.ts';
 import type { Job, Spot } from './engine/job.ts';
+import { Results } from './engine/results.ts';
 import type { Input, Sim } from './engine/sim.ts';
 import { Sound } from './engine/sound.ts';
 import { World } from './engine/stage.ts';
@@ -10,14 +11,12 @@ const stage = document.getElementById('stage')!, canvas = document.getElementByI
 const store = { get(k: string) { try { return localStorage.getItem('low-bidder-' + k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem('low-bidder-' + k, v); } catch { /* The game does not need it. */ } } };
 /** The job on the desk, and the game being played on it. Both change, so nothing should hold on to them. */
 let job: Job = JOBS.find(j => j.id === query.get('job')) ?? JOBS[0], sim: Sim = job.rules();
-const now = { get job() { return job; }, get sim() { return sim; } }, sound = new Sound();
+const results = new Results(() => localStorage), now = { get job() { return job; }, get sim() { return sim; }, jobs: JOBS, results }, sound = new Sound();
 sound.muted = store.get('muted') === '1' || query.has('mute');
 
+function broken(e: unknown): never { stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>'; throw e; }
 let world: World;
-try { world = new World(canvas); world.load(job, sim); } catch (e) {
-  stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>';
-  throw e;
-}
+try { world = new World(canvas); world.load(job, sim); } catch (e) { broken(e); }
 const still = matchMedia('(prefers-reduced-motion: reduce)'); world.calm = still.matches; still.addEventListener('change', () => world.calm = still.matches);
 
 // ------------------------------------------------------------------ hands
@@ -28,8 +27,11 @@ let nudge = 0, nudged: Held | null = null; const calm = () => { clearTimeout(nud
 const letGo = () => { calm(); for (const k in held) held[k as Held] = false; spot = null; };
 /** A new game on the same job, or on another one. */
 function fresh() { const tries = sim.tries; sim = job.rules(); sim.tries = tries; }
-function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); world.load(job, sim); stale = true; }
+function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); try { world.load(job, sim); } catch (e) { broken(e); } stale = true; }
+/** Once what's on the page has been painted. Building a place can hold a phone up for a moment. */
+const painted = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
 const hud = new Hud(stage, now, {
+  async load(id) { const next = JOBS.find(j => j.id === id); if (next && next !== job) { await painted(); load(next); } },
   begin(l) { sound.wake(); sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home: fresh, press(id) { sim.tap(undefined, id); },
   mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
@@ -71,7 +73,7 @@ const fit = () => { w = innerWidth; h = innerHeight; world.resize(w, h); stale =
 let mode = sim.mode;
 function tick(dt: number, i = input()) {
   if (!hud.reading) sim.step(dt, i);
-  if (sim.mode !== mode) { mode = sim.mode; letGo(); }
+  if (sim.mode !== mode) { mode = sim.mode; letGo(); if (mode === 'end') results.keep(job.id, sim); }
   for (const e of sim.events.splice(0)) { sound.event(e.name, e.data); world.event(e.name, sim); if (e.name === 'crack' && !world.calm) navigator.vibrate?.(200); }
   hud.update(); sound.frame(sim, dt, hud.reading);
   // Nothing moves behind the paperwork, so there is nothing new to draw.
@@ -94,4 +96,4 @@ tick(1 / 60);
 if (!manual) requestAnimationFrame(frame);
 document.fonts.ready.then(() => document.body.classList.add('ready'));
 /** For tests: the job, the game and the picture as they are at the moment. */
-Object.assign(window, { job: { get id() { return job.id; }, get sim() { return sim; }, get words() { return job.words; }, world, hud, load(id: string) { const j = JOBS.find(j => j.id === id); if (j) load(j); }, advance(secs: number, i?: Input) { for (let t = 0; t < secs; t += 1 / 30) tick(1 / 30, i ?? input()); }, tick, input } });
+Object.assign(window, { job: { jobs: JOBS, results, get id() { return job.id; }, get sim() { return sim; }, get words() { return job.words; }, world, hud, load(id: string) { const j = JOBS.find(j => j.id === id); if (j) load(j); }, advance(secs: number, i?: Input) { for (let t = 0; t < secs; t += 1 / 30) tick(1 / 30, i ?? input()); }, tick, input } });

@@ -21,7 +21,11 @@ export const LEVEL: Record<Level, { name: string; note: string }> = {
   foreman: { name: 'Foreman', note: 'A later start. Nobody warns you. The inspector has other jobs too.' },
   low: { name: 'Low bidder', note: 'A short season and thin bids. The inspector is stretched over the whole county.' },
 };
-export const START = { play: 'Look at the job', pick: 'How hard?', about: 'What’s real, what’s made up' };
+export const START = { play: 'Look at the job board', pick: 'How hard?', about: 'What’s real, what’s made up' };
+export const BOARD = { title: 'The job board', sub: 'Every job up here is open to bids.', job: 'Job', fresh: 'Not built yet', bays: (n: number) => `${n} of 3`, on: (level: string) => `on ${level}`,
+  back: 'Back', toTitle: 'Back to the title', toBoard: 'Back to the job board', driving: 'Driving to the site',
+  kept: 'Your best result for each job is kept in this browser. It isn’t sent anywhere.', loose: 'This browser won’t keep your results, so they only last until you close the page.',
+  clear: 'Clear my results', sure: 'Clear every result on the board? There’s no getting them back.', keep: 'Keep them', wipe: 'Clear them', cleared: 'Your results are cleared.' };
 export const HUD = { left: 'Left to spend', profit: 'Likely profit', loss: 'Likely loss', papers: 'Paperwork', close: 'Close', go: 'Carry on', skip: 'Skip ahead', sound: 'Sound', free: 'Free', notime: 'No time lost' };
 
 export const DESK = { title: 'The bid', sub: 'Lowest price wins. Then you have to build it for that.', work: 'The work', spare: 'Spare money', margin: 'Profit',

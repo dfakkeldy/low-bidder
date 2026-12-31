@@ -23,5 +23,5 @@ export function press(k, keys) {
 }
 export const tasks = ['cross', 'bars-abutment', 'pour-abutment', 'lift', 'bars-deck', 'pour-deck'];
 export const look = { tab: 'bridge', find: /41.500 kg/ };
-export const hints = { before: s => !s.way && !s.asked, never: /kg|weigh|limit|heavy|permit|307|add up/i };
+export const hints = { before: s => !s.way && !s.asked, never: /kg|weigh|limit|heavy|permit|307|add up/i, board: /crane|\brig\b|truck/i };
 export const names = ['93ce57525b05a99557da82c357a195b3e0e156d09bea2eac5a46f98d3fb21f80'];
