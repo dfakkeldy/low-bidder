@@ -80,7 +80,7 @@ export class World {
     switch (s.mode) {
       case 'title': return ['title', shot(0, 3.4, 2, 32 + (this.calm ? 0 : 7 * Math.sin(s.clock * .05)), 9, 58 * wide, 17)];
       case 'desk': case 'letting': case 'lost': return ['desk', shot(-6, 3, 0, 44, 12, 64 * wide, 18)];
-      case 'end': return ['end', shot(0, 3, NEW, 28 + 26 * Math.sin(s.t * .06), 12, 60 * wide, 18)];
+      case 'end': return ['end', shot(0, 3, NEW, 28 + (this.calm ? 0 : 26 * Math.sin(s.t * .06)), 12, 60 * wide, 18)];
       case 'winter': return s.showing ? ['fault' + s.showing.id, FAULT[s.showing.id]] : ['winter', shot(0, 3, NEW, 30, 11, 56 * wide, 16)];
     }
     if (k?.kind === 'cross') return k.fell ? ['fell', shot(0, 2.4, 0, 28, 12, 50 * wide, 14)] : ['cross', shot(clamp(k.x, -22, 22) * (tall ? 1 : .7), 4.6, 0, 22, 9, tall ? 25 : 42, 12)];
