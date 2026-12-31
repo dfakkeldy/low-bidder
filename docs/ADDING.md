@@ -61,10 +61,6 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 
 All of these are off until a job asks, and cost nothing when they're off. They were tried together on one site: 480,000 triangles against level 1's 400,000, 76 draws by day and 87 by night, and about a tenth slower at night on a fast Mac. Nobody has tried it on a slow phone yet.
 
-### Your own ground, water or haze
-
-Put `yours: ['ground', 'water']` in the `LandMap` and the engine leaves out its own ground, its own water, or both, so you can draw them yourself. The light, the sky, the trees and the houses still come from the map, and `land.height` still answers. `haze: 2.5` pushes the haze two and a half times as far off, for a wide place such as a harbour.
-
 ### The hour of the day
 
 Put `hours: true` in the `LandMap`. In `draw`, before `sky`, call `land.hour(h)` with the time from 0 to 24, as a number that changes smoothly. `null` is the plain daylight every map starts with. The sun follows the date and the clock, so a December afternoon is dark by 17:30 and a June one isn't until 22:00. After dark the same light becomes the moon.
@@ -117,6 +113,12 @@ this.cut.water(x => tide - .1 * x);                                             
 - **In place:** put `sliced: true` in the `LandMap`, and give `cut` a `top` that follows the ground (`x => lie.height(x, z)`) and `turf: null`. Then `land.slice([0, 9])` hides everything in the map on the camera's side of the line, and `land.slice(null)` puts it back. A tree, stone, house or boat that stands across the line goes too, whole, so keep the ones that matter a few metres behind it. Streaks on the water stop there. Other things of your own in front are yours to hide. Make it longer than the picture is wide, with a last layer thick enough to fill the bottom of an upright phone, and set `lowest` and `ground` so the camera can get down there.
 - Where the water stands higher than the surface, it's drawn as open water. `cut.floor(2, x)` is the bottom of the third layer, to found a pile on.
 - The face has some light of its own, so it reads in shade and at night. Browns come out stronger than you'd think: start greyer than the colour you want.
+
+### Your own ground, water or haze
+
+Put `yours: ['ground', 'water']` in the `LandMap` and the engine leaves out its own ground, its own water, or both, so you can draw them yourself. The light, the sky, the trees and the houses still come from the map, and `land.height` still answers. `land.show(false)` and `land.slice` don't touch what you draw, so hide or clip that yourself.
+
+`haze: 2` pushes the haze twice as far off, for a wide place such as a harbour. Take `sea` out with it, or the water's edge shows, and stop at about 2.1: the camera sees 900 metres.
 
 ### Maples, birches and marsh grass
 
