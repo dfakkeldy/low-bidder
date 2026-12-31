@@ -114,6 +114,12 @@ this.cut.water(x => tide - .1 * x);                                             
 - Where the water stands higher than the surface, it's drawn as open water. `cut.floor(2, x)` is the bottom of the third layer, to found a pile on.
 - The face has some light of its own, so it reads in shade and at night. Browns come out stronger than you'd think: start greyer than the colour you want.
 
+### Your own ground, water or haze
+
+Put `yours: ['ground', 'water']` in the `LandMap` and the engine leaves out its own ground, its own water, or both, so you can draw them yourself. The light, the sky, the trees and the houses still come from the map, and `land.height` still answers. `land.show(false)` and `land.slice` don't touch what you draw, so hide or clip that yourself.
+
+`haze: 2` pushes the haze twice as far off, for a wide place such as a harbour. Take `sea` out with it, or the water's edge shows, and stop at about 2.1: the camera sees 900 metres.
+
 ### Maples, birches and marsh grass
 
 - `hardwood: .4` makes four trees in ten maples and birches. `hardwood: { share: .4, birch: .6 }` says how many of those are birches. They leaf out in May, turn in early October, and are bare by mid November. The day is the one the engine already gives `sky`.
