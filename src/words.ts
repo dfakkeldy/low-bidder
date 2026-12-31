@@ -1,5 +1,5 @@
 import type { ClauseId } from './facts.ts';
-import { DEFECTS, LIMIT, RIG, RIG_ALL, WATCH, dateOf, type ChoiceId, type DefectId, type Ending, type Level, type Sim } from './sim.ts';
+import { DEFECTS, LIMIT, RIG, RIG_ALL, dateOf, type ChoiceId, type DefectId, type Ending, type Level, type Sim } from './sim.ts';
 
 // Nearly every word a player sees is in this file or facts.ts.
 export const TITLE = 'Low Bidder';
@@ -45,8 +45,8 @@ export const jobLines = (s: Sim) => [
   ['You supply', 'Everything else: footings, abutments, deck, rails, approaches, rock.'], ['Set-up yard', 'On the island side. The far abutment and all the steel lifts are worked from there.'],
   ['Start', date(s.start)], ['Finish by', `${date(s.due)}. After that, late charges are $1,500 a day.`],
 ];
-export const bridgeLines = [['Type', 'Steel truss with a timber deck'], ['Built', '1950'], ['It carries', 'The only road to Durrell’s Island. About 30 people live there.'],
-  ['Last inspection', 'Rated “fair”. The mainland abutment is tipping. Some wing walls have rot.'], ['Maximum weight', kg(LIMIT)]];
+export const bridgeLines = [['Type', 'Steel truss'], ['Built', '1950'], ['It carries', 'The only road to Durrell’s Island. About 30 people live there.'],
+  ['Last inspection', 'Rated “fair” overall. The mainland abutment is tipping. Some wing walls have rot and are rated “poor”.'], ['Maximum weight', kg(LIMIT)]];
 export const rigLines = (level: Level): [string, string][] => [['Truck and float', kg(RIG.float)], ['Crane, body and tracks', kg(RIG.body)], ['Counterweights', kg(RIG.weights)], ['Boom', kg(RIG.boom)],
   ...(level === 'apprentice' ? [['All up', kg(RIG_ALL)] as [string, string]] : [])];
 
@@ -59,7 +59,7 @@ export function choice(s: Sim, id: ChoiceId): Choice {
   switch (id) {
     case 'crane': return { title: 'The crane is on the wrong side', text: 'It’s sitting on its float on the mainland. The yard is on the island. There is one road over.',
       warn: 'Before that rig rolls, add up the float ticket. Then read the old bridge’s sheet and the permit.',
-      options: { drive: ['Drive it over', 'The whole rig, in one go'], strip: ['Take it apart', 'Three lighter loads, then put it back together'], barge: ['Bring in a barge', 'Float it across at high tide'], rent: ['Rent a bigger crane', 'Reach across from this side'], ask: ['Ask the Engineer in writing', 'Wait for an answer'] } };
+      options: { drive: ['Drive it over', 'The whole rig, in one go'], strip: ['Take it apart', 'Three trips, then put it back together'], barge: ['Bring in a barge', 'Float it across at high tide'], rent: ['Rent a bigger crane', 'Reach across from this side'], ask: ['Ask the Engineer in writing', 'Wait for an answer'] } };
     case 'footing': return { title: 'Bottom of the hole', text: 'The digger has hit rock, with a skin of mud and loose stone on it. The footing goes here.', spec: 'footing',
       warn: 'It has to sit on clean rock, and the Engineer has to see it first.', options: { clean: ['Clean it to rock and call the Engineer', 'They look before you pour'], mud: ['Pour on it as it is', 'It’s nearly rock'] } };
     case 'cage': return { title: 'The steel inside the concrete', text: 'The abutment wall needs a cage of reinforcing bars.', options: { site: ['Tie it on site', 'The usual way'], ready: ['Order it ready-tied', 'Costs more, saves days'] } };
@@ -96,15 +96,16 @@ const list = (a: string[]) => a.length < 2 ? a.join('') : a.slice(0, -1).join(',
 export const KNOWN: Record<DefectId, string> = { footing: 'mud under the footings', honeycomb: 'the patched wall', backfill: 'loose fill behind the walls', rock: 'missing rock below the water', chairs: 'bars that sagged', voids: 'the patch under the deck', cold: 'a deck that froze', cure: 'a deck that dried too soon' };
 
 // ------------------------------------------------------------------ cards
+const did = (s: Sim, ...what: string[]) => s.diary.some(e => what.includes(e.what));
 export function card(s: Sim, id: string): Card {
   const c: Record<string, Card> = {
     letter: { who: 'engineer', title: 'The answer comes back', text: `“The most that bridge may carry is ${kg(LIMIT)}. Your ticket adds up to ${kg(RIG_ALL)}. Your move permit isn’t valid on a steel truss there either. See condition 307. Please don’t take the rig across in one piece.”`, spec: 'p307' },
     across: { title: 'All three loads are over', text: `The heaviest was ${kg(RIG.float + RIG.body)}, under the limit. The crew put the crane back together in the yard. The old bridge is still carrying the island’s only road.` },
-    fell: { title: 'The bridge is down', text: 'It gave way in the middle and the truck went into the water with it. Your driver climbed out and has been taken to hospital for observation. About 30 people on the island have lost their only road.' },
+    fell: { title: 'The bridge is down', text: 'Your driver got out with minor injuries and has been taken to hospital for observation. The bridge gave way in the middle and the truck went into the water with it. About 30 people on the island have lost their only road.' },
     orders: { who: 'province', title: 'Stop work', text: `The rig weighed ${kg(RIG_ALL)}. The bridge was allowed ${kg(LIMIT)}. Both numbers were in your paperwork, and so was permit condition 307. You’ll answer two compliance orders before anything moves.`, spec: 'p307' },
     salvage: { title: 'Back to work', text: 'The steel and the crane are out of the water. The temporary causeway is carrying the island’s traffic, and it gives you a way to the far side. You’ve lost weeks, and the season hasn’t waited.' },
-    storm: { title: 'A blow comes through', text: 'It’s the tail of a hurricane. You lose three days to wind, water and cleaning up. ' + (s.site.armour >= 1 ? 'The rock along the shore held.' : 'Nothing you’ve built has moved.') },
-    stormrock: { title: 'A blow comes through', text: 'It’s the tail of a hurricane. The sea got in where the rock stops short and pulled at the fill. You put back what you can see.' },
+    storm: { title: 'A blow comes through', spec: 'risk', text: 'A gale off the Atlantic. You lose three days to wind, water and cleaning up, and it’s your loss. ' + (s.site.armour >= 1 ? 'The rock along the shore held.' : 'Nothing you’ve built has moved.') },
+    stormrock: { title: 'A blow comes through', spec: 'risk', text: 'A gale off the Atlantic. The sea got in where the rock stops short and pulled at the fill. You put back what you can see.' },
     'mud!': { who: 'engineer', title: '“What’s under that footing?”', text: 'The inspector looked at the photos and saw mud. It all comes out: break up the concrete, clean the rock, and pour it again.', spec: 'footing' },
     'bars!': { who: 'engineer', title: '“Eight. The drawing says twelve.”', text: 'Nothing gets poured. You wait for the other four bars anyway, and then for the Engineer to come back.', spec: 'bars' },
     barsok: { who: 'engineer', title: 'Twelve bars, tied and clean', text: 'The Engineer counts them, tugs a few, and signs. Only now can you pour.', spec: 'bars' },
@@ -112,7 +113,7 @@ export function card(s: Sim, id: string): Card {
     honeyseen: { title: 'The forms come off', text: 'Some spots never got the vibrator. The stones sit there with gaps between them.', spec: 'vibrate' },
     smooth: { title: 'The forms come off', text: 'The wall is smooth and solid from top to bottom. The Engineer runs a hand along it and moves on.' },
     'honeypatch!': { who: 'engineer', title: '“That’s fresh mortar.”', text: 'The inspector taps it and it sounds hollow. The patch comes out, and so does everything loose behind it.', spec: 'honeycomb' },
-    copygood: { title: 'The island side is built', text: 'The crew built the far abutment the way you built the first one: clean rock, all the bars, no holes.' },
+    copygood: { title: 'The island side is built', text: 'The crew built the far abutment the way you built the first one: clean rock and all the bars' + (did(s, 'honeycall', 'honeypatch!') ? ', and no holes this time.' : ', with no holes.') },
     copybad: { title: 'The island side is built', text: 'The crew built the far abutment the way they saw you build the first one. That’s twice the trouble, buried twice.' },
     'dump!': { who: 'engineer', title: '“When did you pack this?”', text: 'The inspector pushes a steel rod into the fill with one hand. It all gets dug out and put back in thin layers.', spec: 'backfill' },
     'shortrock!': { who: 'engineer', title: '“Where’s the rest of it?”', text: 'The inspector came back at low tide with a pole. The rock stops where the water starts. You bring a machine back to finish it.', spec: 'armour' },
@@ -126,45 +127,56 @@ export function card(s: Sim, id: string): Card {
     slipped: { who: 'engineer', title: 'That day mattered', text: 'You were ready to pour, and then you lost a day. It’s inside the closed season now, and you have nothing in writing.', spec: 'winter' },
     'cover!': { who: 'engineer', title: '“And if it’s cold tonight?”', text: 'No protection, no pour. You lose a day finding more.', spec: s.asks > 2 ? 'cold3' : s.asks > 1 ? 'cold2' : 'cold1' },
     froze: { title: 'It froze', text: `The low was ${String(s.low).replace('-', '−')}°C, and the deck wasn’t covered for it. Concrete that freezes young can lose up to half its strength for good. It looks fine.` },
-    frozesurprise: { title: 'Colder than they said', text: `They called for ${String(s.forecast).replace('-', '−')}°C and it went to ${String(s.low).replace('-', '−')}°C. Part of the deck froze under its cover. Concrete that freezes young can lose up to half its strength for good. It looks fine.` },
+    frozesurprise: { title: 'Colder than they said', text: `They called for ${String(s.forecast).replace('-', '−')}°C and it went to ${String(s.low).replace('-', '−')}°C. Part of the deck froze${s.site.cover ? ' under its cover' : ''}. Concrete that freezes young can lose up to half its strength for good. It looks fine.` },
     voidseen: { title: 'The deck forms come off', text: 'From a boat you can see gaps along the bottom, where the vibrator never went.', spec: 'vibrate' },
-    decksmooth: { title: 'The deck is down', text: 'You kept up with it from one end to the other. It’s solid, and the finish is good.' },
+    decksmooth: { title: 'The deck is down', text: 'You kept up with it from one end to the other. There isn’t a hole in it' + (s.has('cold') ? '.' : ', and the finish is good.') },
     'voidpatch!': { who: 'engineer', title: '“Bring me the boat.”', text: 'The inspector finds the patch from underneath. It comes out, along with everything loose behind it.', spec: 'honeycomb' },
     'three!': { who: 'engineer', title: '“Why is this dry?”', text: 'It’s Saturday, and the inspector came by anyway. The burlap goes back on and the week starts over.', spec: 'cure' },
     open: { title: 'The new bridge is open', text: s.site.fallen ? 'Trucks, boats on trailers and a school bus move off the causeway and onto the deck.' : 'The island’s traffic moves over to the new deck. The old truss is empty for the first time since 1950.' },
-    clean: { title: 'Nothing to add', text: 'You walk the whole job with the Engineer. There’s nothing you’re hoping they won’t ask about.' },
-    told: { who: 'engineer', title: '“Thank you for telling me.”', text: 'It cost you time and money, and the Engineer writes down every bit of it. Then they sign.', spec: 'thirty' },
+    clean: s.corners > s.caught ? { title: 'One thing you leave out', text: 'You walk the whole job with the Engineer, and the bridge is sound. You don’t bring up the concrete that went in without them.' } : { title: 'Nothing to add', text: 'You walk the whole job with the Engineer. There’s nothing you’re hoping they won’t ask about.' },
+    told: { who: 'engineer', title: '“Thank you for telling me.”', text: 'It cost you time and money, and the Engineer writes down every bit of it. Then they sign.', spec: 'warranty' },
   };
   return c[id] ?? { title: id, text: '' };
 }
 export const WHO = { foreman: 'Your foreman', engineer: 'The Engineer', province: 'The province' };
 
 // ------------------------------------------------------------------ the winter, and tracing it back
-export const WINTER = { title: 'The first winter', none: 'Snow, salt, tide and trucks. The bridge just stands there and does its job.', next: 'Let the winter work on it', watch: (day: number) => `The defect period runs to ${date(day)}, thirty days after the certificate.`, last: 'See how it came out' };
+export const WINTER = { title: 'The first winter', none: 'Snow, salt, tide and trucks. The bridge just stands there and does its job.', some: 'You signed. Now the bridge has a winter to get through.', next: 'Let the winter work on it', years: 'Let the years work on it', watch: 'You’re under warranty for a year, and for two more because it’s a new bridge.', last: 'See how it came out' };
+/** A date after the certificate, and how long after. */
+export const later = (day: number, from: number) => { const n = Math.floor((day - from) / 365); return date(day) + (n > 1 ? `, ${n} years later` : n ? ', a year later' : ''); };
+export const afterYears = (day: number, from: number) => `+${Math.floor((day - from) / 365)} yr`;
 export const SHOWS: Record<DefectId, { title: string; text: string; cause: string }> = {
   backfill: { title: 'A bump at the end of the bridge', text: 'The road behind the abutment has sunk. Every car hits it.', cause: 'the fill was dumped in and only packed on top' },
   cold: { title: 'The deck is crumbling', text: 'The top of the slab comes up in flakes, and test cores come back weak.', cause: 'the new deck froze' },
   honeycomb: { title: 'Rust on the wall', text: 'Salt water got in through the holes behind the patch and reached the steel. Rust takes up more room than steel, so it splits the concrete.', cause: 'the honeycomb was patched and buried' },
   cure: { title: 'The surface is scaling', text: 'The salt and frost are taking the skin off the deck.', cause: 'the wet burlap came off after three days' },
   voids: { title: 'Rust under the deck', text: 'Brown streaks run out of the patch on the underside.', cause: 'the holes under the deck were patched over' },
-  chairs: { title: 'Cracks in rows', text: 'The bars sagged when the crew stood on them. They’re too near the bottom of the slab, and rust is pushing the concrete off.', cause: 'the chairs were spread too far apart' },
+  chairs: { title: 'Cracks in rows', text: 'The bars sagged when the crew stood on them. They’ve been too near the bottom of the slab ever since, and now rust is pushing the concrete off.', cause: 'the chairs were spread too far apart' },
   rock: { title: 'The sea got in behind it', text: 'A spring storm washed out the bank below the waterline, where the rock stopped.', cause: 'the armour rock ended at low tide' },
-  footing: { title: 'The abutment is tipping', text: 'It never sat on rock. The frost and the thaw worked on the mud, and now the wall leans.', cause: 'the footing was poured on mud' },
+  footing: { title: 'The abutment is tipping', text: 'It never sat on rock. The mud under it has given way, and now the wall leans.', cause: 'the footing was poured on mud' },
 };
 export const trace = (day: number, id: DefectId) => `Traced back to ${date(day)}, when ${SHOWS[id].cause}.`;
-export const billed = (n: number, d: DefectId, size: number) => n ? `It’s inside ${WATCH} days of the certificate, so it’s yours to fix: ${money(n)}.` : `The ${WATCH} days are over, so no bill comes to you. The province pays about ${money(DEFECTS[d].later * size)}, and the island drives on it until then.`;
+export const billed = (n: number, d: DefectId, size: number) => n ? `It’s inside the warranty, so it’s yours to fix: ${money(n)}.` : `The warranty ran out at three years, so no bill comes to you. The province pays about ${money(DEFECTS[d].later * size)}, and the island drives on it until then.`;
 export const saved = (n: number) => `You saved ${money(n)} that day.`;
 
 // ------------------------------------------------------------------ the reckoning
 export const ENDINGS: Record<Ending, { title: string; text: string }> = {
   firstclass: { title: 'First-class in every particular', text: 'That’s the wording in the contract, and you met it. You also made money, which is harder.' },
   poorer: { title: 'Good bridge, thin wallet', text: 'The bridge is sound. The price wasn’t. Next time, put it in the bid.' },
-  paid: { title: 'Paid for it twice', text: 'What you skipped came back inside thirty days, with your name on the bill.' },
-  gone: { title: 'Gone before the thaw', text: 'You made your money and signed. Then the bridge started telling people what you did, after the bill could reach you.' },
+  paid: { title: 'Paid for it twice', text: 'What you skipped came back inside the warranty, with your name on the bill.' },
+  gone: { title: 'Gone before the rust', text: 'You made your money and the warranty ran out. Then the rust came through and showed everybody what you did, too late for the bill to reach you.' },
   crane: { title: 'The crane on the wrong side', text: 'The weight was on your ticket and the limit was on the bridge’s sheet. Nobody added them up. The island lost its road for eight days.' },
   both: { title: 'The low bidder', text: 'You lost money and the bridge isn’t right. This is what people mean when they say it.' },
   fine: { title: 'It’ll do', text: 'You were caught, or you owned up, and you put it right. The bridge the island got is a sound one.' },
 };
+/** The same endings, told truly for how this job went. */
+export function ending(s: Sim, e: Ending) {
+  const base = ENDINGS[e], redone = s.caught > 0 || s.defects.some(d => d.state === 'fixed');
+  if (e === 'crane' && s.asked) return { ...base, text: 'The Engineer told you in writing what the bridge could carry. You drove it on anyway. The island lost its road for eight days.' };
+  if (e === 'poorer' && redone) return { ...base, text: 'The bridge is sound. Doing things twice is what ate the money.' };
+  if (e === 'fine' && !redone) return { ...base, text: 'You poured concrete that nobody inspected. It came out sound, and you’re the only one who knows that was luck.' };
+  return base;
+}
 export const SCORE = { books: 'The books', bridge: 'The bridge', island: 'The island', profit: 'Profit', loss: 'Loss', diary: 'How it went', account: 'The account', again: 'Bid again', real: 'What really happened', madeup: 'What’s made up' };
 export const DIARY: Record<string, string> = {
   award: 'You signed the contract.', setup: 'Moved in', dig: 'Dug the mainland footing', ask: 'You asked the Engineer about the crane.', drive: 'You drove the whole rig onto the old bridge.', fell: 'The old bridge fell.', strip: 'You took the crane apart and brought it over in three loads.',
@@ -181,7 +193,7 @@ export const diaryLine = (what: string) => what.startsWith('show-') ? SHOWS[what
 export const DOING: Record<string, string> = { setup: 'Moving in', dig: 'Digging the footing', ask: 'Waiting for an answer', strip: 'Taking the crane apart', barge: 'Waiting on the tide', rent: 'A bigger crane drives in', causeway: 'Building a causeway', salvage: 'Clearing the channel', clean: 'Down to clean rock', footing: 'Pouring the footing', mud: 'Pouring the footing', cage: 'Cutting and tying', ready: 'Waiting for the truck', wait: 'Waiting for four bars', notice: 'The Engineer has a day’s notice', strip2: 'Letting it set',
   honeycall: 'Fixing it the Engineer’s way', voidcall: 'Fixing it the Engineer’s way', island: 'Building the island side', layers: 'Spread, pack, spread, pack', dump: 'Dumping it in', full: 'Placing rock', shortrock: 'Placing some rock', storm: 'Riding it out', stormrock: 'Riding it out', steel: 'Setting up for the steel', levels: 'Checking the levels', forms: 'Building the deck forms', close: 'Setting chairs', wide: 'Setting a few chairs', approval: 'Waiting for a letter', seven: 'Keeping it wet', three: 'Keeping it wet, for now', rails: 'Rails and approaches', truss: 'Taking down the old truss', uncauseway: 'Taking out the causeway', tell: 'Putting it right', call: 'Calling the Engineer', sign: 'Signing', anyway: 'Sending for the trucks',
   honeypatch: 'Patching it quietly', voidpatch: 'Patching it quietly',
-  'mud!': 'Doing the footing again', 'bars!': 'Waiting for bars, then for the Engineer', 'nonotice!': 'Drilling cores', 'honeypatch!': 'Cutting out the patch', 'voidpatch!': 'Cutting out the patch', 'dump!': 'Digging it all back out', 'shortrock!': 'Finishing the rock', 'wide!': 'Adding chairs', 'cover!': 'Finding more cover', 'anyway!': 'Sending the trucks home', 'three!': 'Wetting it down again' };
+  'mud!': 'Doing the footing again', 'bars!': 'Waiting for four bars', 'nonotice!': 'Drilling cores', 'honeypatch!': 'Cutting out the patch', 'voidpatch!': 'Cutting out the patch', 'dump!': 'Digging it all back out', 'shortrock!': 'Finishing the rock', 'wide!': 'Adding chairs', 'cover!': 'Finding more cover', 'anyway!': 'Sending the trucks home', 'three!': 'Wetting it down again' };
 
 // ------------------------------------------------------------------ hands-on jobs
 export const TASKS = {

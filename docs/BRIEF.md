@@ -11,7 +11,7 @@ You win by bidding low. Then every rule you skimmed comes back as a cost. Nothin
 1. **The desk.** Read the paperwork, or don't. Pick a way to do the hard part, how much to allow for winter, how much to keep spare, and your profit.
 2. **The letting.** Five prices are opened. If you win, you see how much you left on the table.
 3. **The job.** Choices, inspections and a few hands-on jobs, with the calendar running and the money going down.
-4. **The first winter.** Whatever you hid comes out, traced back to the day you hid it.
+4. **The first winter, and the years after.** Whatever you hid comes out, traced back to the day you hid it.
 5. **The reckoning.** The books, the bridge and the island, each marked apart. A diary of the job, the account, and what really happened.
 
 ## Level 1: the crane on the wrong side
@@ -22,12 +22,12 @@ Tittle Bridge, the only road to Durrell's Island. The crane is on the mainland a
 - **On Apprentice** your foreman tells you to look. **Above that, nobody does.** No card, caption or button may hint at the weight before the crane moves. `test/words.test.mjs` holds us to it.
 - **The gates.** Footing seen before it's covered. Bars counted. A day's notice before a pour. Nobody patches honeycomb before the Engineer sees it. Deck cover measured. Protection in place before a cold pour.
 - **The date.** No deck from 15 November to 15 April without written approval. A clean job beats the date. A collapsed bridge runs you into it.
-- **The thirty days.** Faults that show within thirty days of the final certificate are yours to fix. After that the province pays, and the island drives on it. The game shows you both, and lets you think about it.
+- **The warranty.** One year, and two more for a new structure. Frost, washouts and sinking fill come back inside it, on your bill. Rust takes longer. It comes through after the warranty has run out, and then the province pays and the island drives on it. The game shows you both, and lets you think about it.
 
 ## Tone
 
 - **Plain, dry and fair.** Short sentences. No long dashes. No jokes at anybody's expense.
-- **The real collapse put a worker in hospital.** The fall is quiet: no score, no explosion, no slow motion, no laugh. The first thing said is how the driver is.
+- **The real collapse put a worker in hospital.** The fall is quiet: no score, no explosion, no slow motion, no laugh. The first thing said is how the driver is: hurt, but not badly.
 - **The player is the contractor.** Never name the real 2020 contractor, anywhere: not in the game, the docs, a commit or a quoted headline. Leave out the driver's words and the names of local people too. `test/words.test.mjs` checks the files.
 - Nobody in the game is he or she.
 
@@ -43,8 +43,8 @@ The picture shows the state of the job. If you skipped something, it's there to 
 - `src/sim.ts` never touches the picture, the sound or the browser. The scene reads it and draws it.
 - The same seed plays the same game.
 - Every price, day and chance is made up, and sits in `src/sim.ts`. Every rule and real event is sourced, and sits in `src/facts.ts`. Don't mix them.
-- The "likely profit" is honest. It adds up what's left to do, done right, and it moves only when something has changed. The one thing it leaves out is getting the crane across, because nobody has told the player that costs anything.
-- Nobody gets stuck. Idle hands still reach the end.
+- The "likely profit" is honest. It adds up what's left to do, done right, and it moves only when something has changed. It leaves out two things: getting the crane across, because nobody has told the player that costs anything, and putting right a fault the player is hiding, because that's a choice still to come.
+- Nobody gets stuck. After forty seconds the crew carries on without you, and idle hands still reach the end.
 - Everything works with a mouse, a finger or a keyboard, at 390 pixels wide, and with reduced motion on.
 
 ## Adding a level

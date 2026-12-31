@@ -23,7 +23,7 @@ const letGo = () => { held.hold = held.left = held.right = false; at = null; };
 const hud = new Hud(stage, sim, {
   begin(l: Level) { sound.wake(); sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b: Bid) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home() { const tries = sim.tries; Object.assign(sim, new Sim()); sim.tries = tries; }, bar() { sim.bar(); },
-  mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { held[k] = on; } });
+  mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { held[k] = on; }, tap(k) { if (sim.task?.kind === 'cross') { sim.task.self = true; return; } held[k] = true; const was = sim.task; setTimeout(() => { if (sim.task === was) held[k] = false; }, 600); } });
 hud.muted = sound.muted;
 
 const fingers = new Map<number, { x: number; y: number }>(); let working = -1, apart = 0;
@@ -38,28 +38,39 @@ canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercanc
 canvas.addEventListener('wheel', e => { e.preventDefault(); world.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 function touch(u: number) { if (sim.task?.kind === 'bars') sim.bar(u); else at = u; }
 const KEYS: Record<string, 'hold' | 'left' | 'right'> = { ' ': 'hold', ArrowDown: 'hold', ArrowLeft: 'left', ArrowRight: 'right', a: 'left', d: 'right' };
+let spaceAtWork = false;                            // Space went down during a hands-on job.
 addEventListener('keydown', e => {
   sound.wake(); if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // A key still held when a card comes up must not press the card's button.
+  if (e.repeat && sim.mode !== 'task' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return; }
+  if (e.key === ' ' && !e.repeat) spaceAtWork = sim.mode === 'task' && !hud.reading;
   if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); if (sim.task?.kind === 'bars') { if (KEYS[e.key] === 'hold' && !e.repeat || KEYS[e.key] === 'right') sim.bar(); } else held[KEYS[e.key]] = true; return; }
   if (!e.repeat) hud.press(e.key);
 });
-addEventListener('keyup', e => { if (KEYS[e.key]) held[KEYS[e.key]] = false; });
-addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo);
+addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } if (KEYS[e.key]) held[KEYS[e.key]] = false; });
+addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { letGo(); sound.rest(document.hidden); });
 
 // ------------------------------------------------------------------ time
-let w = 0, h = 0, last = 0, slow = 0, quick = 0; const best = Math.min(devicePixelRatio || 1, 2); world.scale = best;
-const fit = () => { w = innerWidth; h = innerHeight; world.resize(w, h); }; addEventListener('resize', fit); fit();
+let w = 0, h = 0, last = 0, stale = true; const best = Math.min(devicePixelRatio || 1, 2); world.scale = best;
+const fit = () => { w = innerWidth; h = innerHeight; world.resize(w, h); stale = true; }; addEventListener('resize', fit); fit();
 let mode = sim.mode;
 function tick(dt: number, i = input()) {
   if (!hud.reading) sim.step(dt, i);
   if (sim.mode !== mode) { mode = sim.mode; letGo(); }
   for (const e of sim.events.splice(0)) { sound.event(e.name, e.data); world.event(e.name, sim); if (e.name === 'crack' && !world.calm) navigator.vibrate?.(200); }
-  hud.update(); sound.frame(sim, dt); world.draw(sim, dt, hud.layout(w, h));
+  hud.update(); sound.frame(sim, dt, hud.reading);
+  // Nothing moves behind the paperwork, so there is nothing new to draw.
+  if (!hud.reading || stale) { world.draw(sim, dt, hud.layout(w, h)); stale = false; }
 }
-/** Drop the sharpness, then the shadows, on a phone that can't keep up. */
+/** Drop the sharpness, then the shadows, on a phone that can't keep up. If a drop makes no difference, something else sets the
+ *  pace, such as a battery saver, so put it back and leave it alone. */
+let frames = 0, spent = 0, before = 0, settled = false;
 function pace(ms: number) {
-  if (ms > 200) return; if (ms > 24) slow++; else if (ms < 18) quick++; if (slow + quick < 90) return;
-  if (slow > 45) { if (world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); world.resize(w, h); } else world.shadows(false); } slow = quick = 0;
+  if (settled || ms > 200 || hud.reading) return; spent += ms; if (++frames < 90) return;
+  const mean = spent / frames; frames = spent = 0;
+  if (before && mean > before * .92) { world.scale = Math.min(best, world.scale / .82); settled = true; fit(); return; }
+  if (mean < 24) { before = 0; return; }
+  if (world.scale > .8) { before = mean; world.scale = Math.max(.75, world.scale * .82); fit(); } else { world.shadows(false); settled = true; }
 }
 function frame(now: number) { const ms = last ? now - last : 16; last = now; tick(Math.min(ms / 1000, .05)); pace(ms); requestAnimationFrame(frame); }
 world.warm(); tick(1 / 60);

@@ -1,6 +1,6 @@
 import { CLAUSES, MADE_UP, PERMIT_NAME, PERMIT_ORDER, SPEC_NAME, SPEC_ORDER, STORY, type ClauseId } from './facts.ts';
 import type { Layout } from './scene.ts';
-import { COLD_BID, DAILY, LOWS, NOV15, SPARE_BID, WATCH, WAYS, WORK, bidOf, clamp, closed, dateOf, type Bid, type CraneWay, type Level, type Sim } from './sim.ts';
+import { COLD_BID, DAILY, LOWS, NOV15, SPARE_BID, WARRANTY, WAYS, WORK, bidOf, clamp, closed, dateOf, type Bid, type CraneWay, type Level, type Sim } from './sim.ts';
 import * as W from './words.ts';
 
 const el = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
@@ -11,17 +11,19 @@ const horn = (on: boolean) => `<svg viewBox="0 0 24 24" fill="none" stroke="curr
 /** Marks are little trusses: one to three bays standing. */
 const bays = (n: number) => `<svg viewBox="0 0 66 20" aria-hidden="true">${[0, 1, 2].map(i => `<path d="M${2 + i * 21} 18h19M${2 + i * 21} 18l6-15h7l6 15M${8 + i * 21} 3l3.500 15 3.500-15" fill="none" stroke="${i < n ? '#24684a' : '#cbbf9f'}" stroke-width="2.200" stroke-linejoin="round"/>`).join('')}</svg>`;
 
-export interface Acts { begin(l: Level): void; submit(b: Bid): void; choose(id: string): void; go(): void; home(): void; bar(): void; mute(): boolean; hold(k: 'hold' | 'left' | 'right', on: boolean): void }
+export interface Acts { begin(l: Level): void; submit(b: Bid): void; choose(id: string): void; go(): void; home(): void; bar(): void; mute(): boolean; hold(k: 'hold' | 'left' | 'right', on: boolean): void; tap(k: 'hold' | 'left' | 'right'): void }
 
 export class Hud {
   private key = ''; private sheet: HTMLElement | null = null; private live: (() => void) | null = null;
-  private bar: HTMLElement; private folder: HTMLElement | null = null; private back: HTMLElement | null = null;
+  private bar: HTMLElement; private info: HTMLElement; private tools: HTMLElement[]; private folder: HTMLElement | null = null; private back: HTMLElement | null = null;
   private bid: Bid = { way: 'drive', cold: 0, spare: 0, margin: 7 };
   private stage: HTMLElement; private say = document.getElementById('say')!; private s: Sim; private acts: Acts;
   muted = false;
   constructor(stage: HTMLElement, s: Sim, acts: Acts) {
     this.stage = stage; this.s = s; this.acts = acts;
-    this.bar = el('<div id="bar"></div>'); stage.append(this.bar);
+    this.bar = el(`<div id="bar"><div class="info"></div><div class="grow"></div><button class="tool" data-tool="papers" aria-label="${W.HUD.papers}">${BOOK}<span class="txt away">${W.HUD.papers}</span></button><button class="tool" data-tool="sound"></button></div>`); stage.append(this.bar);
+    this.info = this.bar.querySelector('.info')!; this.tools = [...this.bar.querySelectorAll<HTMLElement>('.tool')];
+    this.tools[0].onclick = () => this.papers('job'); this.tools[1].onclick = () => { this.muted = this.acts.mute(); this.strip(); };
   }
   get reading() { return !!this.folder; }
 
@@ -44,13 +46,11 @@ export class Hud {
   private strip() {
     const s = this.s, on = s.mode !== 'title', d = dateOf(s.day || 1), money = !/title|desk|letting|lost/.test(s.mode);
     const shut = closed(s.day), wait = NOV15 - s.today, deck = s.site.deck < 1;
-    const parts = on ? `${money ? `${s.mode === 'end' ? '' : `<div class="leaf ${shut ? 'shut' : ''}"><i>${MON[d.month - 1]}</i><b>${d.date}</b></div>`}<div class="till"><div><span>${W.HUD.left}</span><b>${W.money(s.left)}</b></div>${s.mode === 'winter' || s.mode === 'end' ? '' : `<div><span>${s.course < 0 ? W.HUD.loss : W.HUD.profit}</span><b class="${s.course < 0 ? 'down' : 'up'}">${W.money(Math.abs(s.course))}</b></div>${deck && wait > 0 && wait < 76 || deck && shut ? `<div class="wide"><span>${shut ? W.HUD.closed : 'To 15 November'}</span><b>${shut ? 'to 15 April' : W.days(wait)}</b></div>` : ''}`}</div>` : ''}<div class="grow"></div>` : '<div class="grow"></div>';
-    if (this.bar.dataset.k !== parts + this.muted) {
-      const hadFocus = (document.activeElement as HTMLElement | null)?.dataset?.tool;
-      this.bar.dataset.k = parts + this.muted; this.bar.innerHTML = parts + (on ? `<button class="tool" data-tool="papers" aria-label="${W.HUD.papers}">${BOOK}<span class="txt away">${W.HUD.papers}</span></button>` : '') + `<button class="tool" data-tool="sound" aria-label="${W.HUD.sound} ${this.muted ? 'off' : 'on'}">${horn(!this.muted)}</button>`;
-      this.bar.querySelector<HTMLElement>('[data-tool=papers]')?.addEventListener('click', () => this.papers('job')); this.bar.querySelector('[data-tool=sound]')!.addEventListener('click', () => { this.muted = this.acts.mute(); this.strip(); });
-      if (hadFocus) this.bar.querySelector<HTMLElement>(`[data-tool=${hadFocus}]`)?.focus();
-    }
+    const parts = on ? `${money ? `${s.mode === 'end' ? '' : `<div class="leaf ${shut ? 'shut' : ''}"><i>${MON[d.month - 1]}</i><b>${d.date}</b></div>`}<div class="till"><div><span>${W.HUD.left}</span><b>${W.money(s.left)}</b></div>${s.mode === 'winter' || s.mode === 'end' ? '' : `<div><span>${s.course < 0 ? W.HUD.loss : W.HUD.profit}</span><b class="${s.course < 0 ? 'down' : 'up'}">${W.money(Math.abs(s.course))}</b></div>${deck && wait > 0 && wait < 76 || deck && shut ? `<div class="wide"><span>${shut ? W.HUD.closed : 'To 15 November'}</span><b>${shut ? 'to 15 April' : W.days(wait)}</b></div>` : ''}`}</div>` : ''}` : '';
+    // The numbers change while the days run. The buttons beside them stay put, so a press always lands.
+    if (this.info.dataset.k !== parts) { this.info.dataset.k = parts; this.info.innerHTML = parts; }
+    this.tools[0].hidden = !on;
+    const face = String(this.muted); if (this.tools[1].dataset.k !== face) { this.tools[1].dataset.k = face; this.tools[1].innerHTML = horn(!this.muted); this.tools[1].setAttribute('aria-label', `${W.HUD.sound} ${this.muted ? 'off' : 'on'}`); }
   }
   private put(node: HTMLElement | null, words = '') {
     this.sheet?.remove(); this.stage.querySelector('.shade')?.remove(); this.sheet = node; this.live = null;
@@ -140,8 +140,10 @@ export class Hud {
     const n = el(`<section class="task"><h2>${words.title}</h2><p data-how>${words.how}</p>${k.kind === 'lift' ? '' : '<div class="meter"><i></i></div>'}${k.kind === 'pour' ? '' : `<div class="keys">${k.kind === 'lift' ? '<button class="btn side" data-k="left" aria-label="Left">←</button>' : ''}<button class="btn" data-k="hold">${words.button}</button>${k.kind === 'lift' ? '<button class="btn side" data-k="right" aria-label="Right">→</button>' : ''}</div>`}</section>`);
     n.querySelectorAll<HTMLElement>('[data-k]').forEach(b => {
       if (k.kind === 'bars') { b.onclick = () => this.acts.bar(); return; }
-      const key = b.dataset.k as 'hold', off = () => { b.classList.remove('down'); this.acts.hold(key, false); };
-      b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); this.acts.hold(key, true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault();
+      // A quick tap, or a click from a switch or a screen reader, does a little of the job too.
+      const key = b.dataset.k as 'hold'; let since = 0; const off = () => { b.classList.remove('down'); this.acts.hold(key, false); if (since && performance.now() - since < 250) this.acts.tap(key); since = 0; };
+      b.onclick = e => { if (e.detail === 0) this.acts.tap(key); };
+      b.onpointerdown = e => { e.preventDefault(); since = performance.now(); b.setPointerCapture(e.pointerId); b.classList.add('down'); this.acts.hold(key, true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault();
     });
     this.put(n, `${words.title}. ${words.how}`);
     const how = n.querySelector<HTMLElement>('[data-how]')!, bar = n.querySelector<HTMLElement>('.meter i'); let was = '';
@@ -158,20 +160,20 @@ export class Hud {
 
   // ---------------------------------------------------------------- winter and the reckoning
   private winter() {
-    const s = this.s, d = s.showing, X = W.WINTER; let html: string, say: string;
-    if (!d) { const some = s.defects.some(x => x.state === 'hidden'); html = `<h2>${X.title}</h2><p>${some ? 'You signed, and the snow is coming. ' : X.none + ' '}${X.watch(s.certificate + WATCH)}</p>${this.rule('thirty')}<button class="btn" data-first>${some ? X.next : X.last}</button>`; say = X.title; }
-    else { const w = W.SHOWS[d.id], more = s.defects.some(x => x.state === 'hidden'); html = `<div class="who">${W.date(d.shown!)}</div><h2>${w.title}</h2><p>${w.text}</p><p><b>${W.trace(d.day, d.id)}</b> ${W.saved(d.saved)}</p><p>${W.billed(d.billed ?? 0, d.id, d.size)}</p><button class="btn" data-first>${more ? X.next : X.last}</button>`; say = `${w.title}. ${w.text} ${W.trace(d.day, d.id)}`; }
+    const s = this.s, d = s.showing, X = W.WINTER, next = s.nextFault, on = !next ? X.last : next > s.certificate + WARRANTY ? X.years : X.next; let html: string, say: string;
+    if (!d) { html = `<h2>${X.title}</h2><p>${next ? X.some : X.none} ${X.watch}</p>${this.rule('warranty')}<button class="btn" data-first>${on}</button>`; say = X.title; }
+    else { const w = W.SHOWS[d.id]; html = `<div class="who">${W.later(d.shown!, s.certificate)}</div><h2>${w.title}</h2><p>${w.text}</p><p><b>${W.trace(d.day, d.id)}</b> ${W.saved(d.saved)}</p><p>${W.billed(d.billed ?? 0, d.id, d.size)}</p><button class="btn" data-first>${on}</button>`; say = `${w.title}. ${w.text} ${W.trace(d.day, d.id)}`; }
     const n = el(`<section class="sheet"><div class="in">${html}</div></section>`); n.querySelector<HTMLElement>('.btn')!.onclick = () => this.acts.go(); this.put(n, say);
   }
   private end() {
-    const s = this.s, r = s.result!, E = W.ENDINGS[r.ending], S = W.SCORE, diary = s.diary.filter(e => e.kind !== 'quiet' && !(e.what === 'late' || e.what === 'drive' && s.cut === 0));
+    const s = this.s, r = s.result!, E = W.ending(s, r.ending), S = W.SCORE, diary = s.diary.filter(e => e.kind !== 'quiet' && !(e.what === 'late' || e.what === 'drive' && s.cut === 0));
     const time = s.diary.reduce((n, e) => n + e.days, 0) * DAILY, sum = (kinds: string[]) => s.diary.filter(e => kinds.includes(e.kind) && e.what !== 'late').reduce((n, e) => n + e.cost, 0), after = s.defects.reduce((n, d) => n + (d.billed ?? 0), 0);
     const rows: [string, number][] = [['What you were paid', s.price], ['Building it', -(sum(['quiet', 'plain', 'good', 'corner']))], [`Time on site, ${W.days(s.diary.reduce((n, e) => n + e.days, 0))}`, -time], ['Doing things twice', -(sum(['caught', 'bad']) - after)], ['Late charges', -s.late], ['Repairs after you signed', -after]];
     const back = (what: string) => { const d = s.defects.find(x => 'show-' + x.id === what); return d ? `<p class="back">${W.trace(d.day, d.id)} ${W.saved(d.saved)}</p>` : ''; };
     const n = el(`<section class="sheet long"><div class="in"><h2>${E.title}</h2><p>${E.text}</p>
       <div class="marks"><div><h3>${S.books}</h3><b>${r.profit < 0 ? S.loss : S.profit}<br>${W.money(Math.abs(r.profit))}</b>${bays(r.stars[0])}</div><div><h3>${S.bridge}</h3><b>${r.bridge}%<br>sound</b>${bays(r.stars[1])}</div><div><h3>${S.island}</h3><b>${s.cut ? `${W.days(s.cut)}<br>cut off` : r.island > 97 ? 'Never<br>let down' : 'Road<br>kept open'}</b>${bays(r.stars[2])}</div></div>
       <button class="btn" data-again>${S.again}</button><button class="btn second" data-real>${S.real}</button>
-      <h3 class="sec">${S.diary}</h3><ol class="diary">${diary.map(e => `<li class="${e.kind}"><time>${W.shortDate(e.day)}</time><p>${W.diaryLine(e.what)}</p><em>${e.cost ? W.money(e.cost) : ''}</em>${back(e.what)}</li>`).join('')}</ol>
+      <h3 class="sec">${S.diary}</h3><ol class="diary">${diary.map(e => `<li class="${e.kind}"><time>${W.shortDate(e.day)}${e.day > s.certificate + 365 && s.certificate ? `<br>${W.afterYears(e.day, s.certificate)}` : ''}</time><p>${W.diaryLine(e.what)}</p><em>${e.cost ? W.money(e.cost) : ''}</em>${back(e.what)}</li>`).join('')}</ol>
       <h3 class="sec">${S.account}</h3><table class="acct">${rows.filter(([, v]) => Math.round(v)).map(([t, v]) => `<tr><td>${t}</td><td>${W.money(v)}</td></tr>`).join('')}<tr><td>${r.profit < 0 ? S.loss : S.profit}</td><td>${W.money(Math.abs(r.profit))}</td></tr></table></div></section>`);
     n.querySelector<HTMLElement>('[data-again]')!.onclick = () => this.acts.home(); n.querySelector<HTMLElement>('[data-real]')!.onclick = () => this.about();
     this.put(n, `${E.title}. ${E.text}`);
@@ -193,9 +195,9 @@ export class Hud {
     if (id === 'job') body = dl(W.jobLines(s)) + this.rule('award');
     if (id === 'bridge') body = dl(W.bridgeLines);
     if (id === 'rig') body = dl(W.rigLines(s.level));
-    if (id === 'permit') body = `<ol class="conds">${PERMIT_ORDER.map(c => `<li><b>${CLAUSES[c].ref.replace('Condition ', '')}</b><span>${CLAUSES[c].quote}</span></li>`).join('')}</ol><p class="quiet">These are real conditions, ${PERMIT_ORDER.length} of nineteen. ${PERMIT_NAME}.</p>`;
+    if (id === 'permit') body = `<ol class="conds">${PERMIT_ORDER.map(c => `<li><b>${CLAUSES[c].ref.replace('Condition ', '')}</b><span>${CLAUSES[c].quote}</span></li>`).join('')}</ol><p class="quiet">These are real: ${PERMIT_ORDER.length} of the nineteen weight conditions. ${PERMIT_NAME}.</p>`;
     if (id === 'spec') body = `<p class="quiet">${SPEC_NAME}. Quoted word for word. “PCC” is concrete.</p>${SPEC_ORDER.map(c => `<div class="clause"><h3>${CLAUSES[c].about}<span>${CLAUSES[c].ref}</span></h3><p>“${esc(CLAUSES[c].quote)}”</p></div>`).join('')}`;
-    if (id === 'weather') body = `<p>The average low for each month, in °C. Below 5 you cover new concrete, below 0 you insulate it, and below −5 you build a heated housing over it.</p><div class="months" role="img" aria-label="Average lows by month: ${LOWS.map((v, i) => `${MON[i]} ${v}`).join(', ')}">${LOWS.map((v, i) => `<div class="${v < 0 ? 'cold' : v < 5 ? 'chill' : ''}">${String(Math.round(v)).replace('-', '−')}<i style="height:${(v + 14) * 5}px"></i>${MON[i].slice(0, 1)}</div>`).join('')}</div><p class="quiet">Port Hawkesbury airport, 1991 to 2020, Environment and Climate Change Canada. That’s about 45 km from the site.</p>`;
+    if (id === 'weather') body = `<p>The average low for each month, in °C. Below 5 you cover new concrete, below 0 you insulate it, and below −5 you build a heated housing over it. The rule goes by the coldest it may get, not the average.</p><div class="months" role="img" aria-label="Average lows by month: ${LOWS.map((v, i) => `${MON[i]} ${v}`).join(', ')}">${LOWS.map((v, i) => `<div class="${v < 0 ? 'cold' : v < 5 ? 'chill' : ''}">${String(Math.round(v)).replace('-', '−')}<i style="height:${(v + 14) * 5}px"></i>${MON[i].slice(0, 1)}</div>`).join('')}</div><p class="quiet">Port Hawkesbury airport, 1991 to 2020, Environment and Climate Change Canada. That’s about 45 km from the site.</p>`;
     const f = this.open(`<nav role="tablist">${W.PAPERS.map(x => `<button role="tab" aria-selected="${x.id === id}" data-tab="${x.id}">${x.tab}</button>`).join('')}</nav><div class="page"><div class="top"><div><h2>${p.title}</h2></div><button class="shut">${W.HUD.close}</button></div>${body}${/job|bridge|rig|permit/.test(id) ? `<p class="quiet" style="margin-top:14px">${W.TEACHING}</p>` : ''}</div>`, p.title);
     f.querySelectorAll<HTMLElement>('[data-tab]').forEach(b => b.onclick = () => { const was = this.back; this.papers(b.dataset.tab); this.back = was; this.folder?.querySelector<HTMLElement>('[aria-selected=true]')?.focus(); });
     f.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });

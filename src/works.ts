@@ -194,7 +194,7 @@ export function works(scene: T.Scene) {
       if (pour) tent.visible = false;
       for (let i = 0; i < 10; i++) { const on = clamp(w.rails * 10 - i, 0, 1); rails.put(i, [-HALF + (i + .5) * L / 10, ROAD + (1 - ease(on)) * 1.5, NEW], on > 0 ? 1 : .0001); } rails.done(); rails.mesh.visible = w.rails > 0;
       approach.visible = w.rails > .5; cause.visible = w.causeway > .01; cause.scale.y = Math.max(.01, ease(w.causeway)); detour.visible = w.causeway > .5;
-      for (const d of Object.keys(marks) as DefectId[]) marks[d].visible = s.defects.some(x => x.id === d && x.state === 'showed');
+      for (const d of Object.keys(marks) as DefectId[]) marks[d].visible = s.defects.some(x => x.id === d && x.state === 'showed' && (x === s.showing || !x.billed));      // Yours to fix means fixed by the next time you look.
       const open = under || s.defects.some(d => d.id === 'voids' && d.state !== 'fixed'), filled = /^voidpatch/.test(s.beat?.what ?? s.card) || !under; gaps.mesh.visible = open && w.deck >= 1;
       if (gaps.mesh.visible) { for (let i = 0; i < 150; i++) { const [a, b, d] = gapAt[i], cell = Math.floor(i / 5), size = holesDeck[cell] < 1 ? .16 + d * .2 : .0001, edge = i % 5 < 3; gaps.put(i, [-HALF + (cell + a) * L / 30, edge ? DECK.y + .02 + b * .1 : DECK.y - .005, edge ? NEW + DECK.width / 2 : NEW + 1.95 + b * .5], size < .01 ? size : edge ? [size, size * .5, .035] : [size, .03, size], [0, edge ? 0 : a * 6, edge ? (a - .5) * .5 : 0], filled ? 0xc2beb0 : i % 4 ? 0x3d3933 : 0x6f6a5f); } gaps.done(); }
       const lean = marks.footing.visible ? -.05 : 0; for (const o of [main.g, cells.mesh, stones.mesh, marks.footing, marks.honeycomb]) tilt(o, lean); void time;

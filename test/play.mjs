@@ -19,27 +19,36 @@ const results = await Promise.all(kinds.map(async kind => {
   }
   let down = '';                                   // The button, key or spot being held.
   async function hold(what, spot) {
-    if (what === down && !spot) return;
-    if (kind === 'keys') { const K = { hold: ' ', left: 'ArrowLeft', right: 'ArrowRight' }; if (what === down) return; if (down) await page.keyboard.up(K[down]); if (what) await page.keyboard.down(K[what]); }
+    if (what === down && !spot && kind !== 'keys') return;
+    if (kind === 'keys') { const K = { hold: ' ', left: 'ArrowLeft', right: 'ArrowRight' }; if (down && what !== down) await page.keyboard.up(K[down]); if (what) await page.keyboard.down(K[what]); }      // Pressing again while it is down repeats, the way a held key does.
     else if (spot && what === down) { if (phone) await finger('touchMove', [spot]); else await page.mouse.move(...spot); }
     else { if (down) { if (phone) await finger('touchEnd', []); else await page.mouse.up(); } if (what) { const p = spot ?? await middle(`[data-k=${what}]`); if (phone) await finger('touchStart', [p]); else { await page.mouse.move(...p); await page.mouse.down(); } } }
     down = what;
   }
   /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. */
   const spotFor = u => page.evaluate(u => { let best = null, miss = 9; for (let y = 90; y < innerHeight - 40; y += 14) for (let x = 6; x < innerWidth; x += 12) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const v = job.world.point(x, y, job.sim); if (v !== null && Math.abs(v - u) < miss) { miss = Math.abs(v - u); best = [x, y]; } } return miss < .08 ? best : null; }, u);
-  let err = '';
+  let err = '', leaned = false;
   try {
     await wait(700); await press('#title .btn'); await wait(300); await press('[data-l=foreman]', '2'); await wait(400);
     await press('[data-papers]'); await wait(200); await press('[data-tab=bridge]'); await wait(200); if (!/41.500 kg/.test(await page.textContent('.folder'))) throw new Error('the limit is not on the bridge sheet'); if (kind === 'keys') await page.keyboard.press('Escape'); else await press('.shut');
     await press('[data-v=strip]'); await press('[data-send]');
-    let was = '', since = 0;
+    let was = '', since = 0, peeked = false;
     while (Date.now() - started < LIMIT) {
       const s = await page.evaluate(() => { const s = job.sim, k = s.task; return { mode: s.mode, t: s.t, choice: s.choice, opts: s.options.map(o => o.id), forecast: s.forecast, asks: s.choice === 'cover' ? s.asks : 0, ready: !!document.querySelector('.sheet .btn'), k: k && { kind: k.kind, where: k.where, conc: k.conc, cols: k.cols, at: k.at, count: k.count, n: k.placed?.length, next: k.placed?.indexOf(false), d: k.seat - k.tip, over: k.over, tipV: k.tipV, rest: k.rest } }; });
-      const at = [s.mode, s.choice, s.k?.kind, s.k?.where].join(); if (at !== was) { was = at; since = Date.now(); if (down) await hold(''); }
+      const at = [s.mode, s.choice, s.k?.kind, s.k?.where].join(); if (at !== was) { was = at; since = Date.now();
+        if (down === 'hold' && kind === 'keys' && s.mode === 'card') {       // Still leaning on Space when the card comes up. It has to stay up.
+          const card = await page.evaluate(() => job.sim.card); for (let i = 0; i < 8; i++) { await page.keyboard.down(' '); await wait(50); } await hold(''); await wait(80);
+          if (await page.evaluate(() => job.sim.card) !== card) throw new Error(`a held key pressed Carry on, and "${card}" went by unread`); leaned = true;
+        } else if (down) await hold(''); }
       if (s.mode === 'end') break;
       if (Date.now() - since > 60_000) throw new Error('stuck at ' + at);
       if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { await press('.sheet .btn'); await wait(120); } }
-      else if (s.mode === 'beat') { if (s.t > .4 && await page.locator('.doing button').count()) await press('.doing button').catch(() => {}); }
+      else if (s.mode === 'beat') {
+        if (!peeked && kind !== 'keys' && s.t > .3) {       // The paperwork has to open while the days are running.
+          const p = await middle('[data-tool=papers]'); if (phone) { await finger('touchStart', [p]); await wait(90); await finger('touchEnd', []); } else { await page.mouse.move(...p); await page.mouse.down(); await wait(90); await page.mouse.up(); }
+          await wait(150); if (!await page.locator('.folder').count()) throw new Error('the paperwork would not open while the days were running'); await press('.shut'); peeked = true;
+        }
+        if (s.t > .4 && await page.locator('.doing button').count()) await press('.doing button').catch(() => {}); }
       else if (s.mode === 'choice' && s.t > .35) { const id = s.choice === 'date' ? s.opts.includes('give') ? 'give' : 'approval' : s.choice === 'cover' ? 'c' + Math.min(3, s.asks + 1) : PICK[s.choice]; await press(`[data-o=${id}]`, String(s.opts.indexOf(id) + 1)); }
       else if (s.k) {
         const k = s.k; hands[k.kind + (k.where ? '-' + k.where : '')] = true;
@@ -56,8 +65,8 @@ const results = await Promise.all(kinds.map(async kind => {
   // From the end card, back to the title.
   if (!err && end.mode === 'end') { await press('[data-again]').catch(e => { err = e.message; }); await wait(400); if (!await page.locator('#title').count()) err ||= 'Bid again did not lead back to the start'; }
   await browser.close();
-  return { kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), problems, err };
+  return { kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), leaned, problems, err };
 }));
 let bad = 0;
-for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === 6 && !r.problems.length && !r.err; bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
+for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === 6 && !r.problems.length && !r.err && (r.kind !== 'keys' || r.leaned); bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
 process.exit(bad ? 1 : 0);

@@ -18,6 +18,8 @@ export class Sound {
   private tone(freq: number, at: number, len: number, loud: number, type: OscillatorType = 'sine', slide = freq) { const c = this.ctx!, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len + .05); }
   private noise(at: number, len: number, loud: number, freq: number, q = .8, type: BiquadFilterType = 'lowpass') { const c = this.ctx!, t = c.currentTime + at, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.hiss; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); n.connect(f).connect(g).connect(this.out); n.start(t, (at * 7) % 2); n.stop(t + len + .05); }
   mute(on: boolean) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : .8, this.ctx.currentTime, .03); }
+  /** Nobody wants a game humming in a tab they can't see. */
+  rest(on: boolean) { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
   event(name: EventName, data = 0) {
     if (!this.ctx || this.muted) return;
     switch (name) {
@@ -37,12 +39,12 @@ export class Sound {
       case 'day': this.tone(1200, 0, .02, .018, 'square'); break;
     }
   }
-  frame(s: Sim, dt: number) {
+  frame(s: Sim, dt: number, reading = false) {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime, k = s.task, swell = .5 + .5 * Math.sin(s.clock * .7), busy = /^(dig|clean|layers|dump|full|shortrock|causeway|salvage|island|truss|uncauseway|barge)$/.test(s.beat?.what ?? '');
     this.sea.gain.setTargetAtTime(.03 + .03 * swell + .1 * (s.site.storm > 0 ? 1 : 0), now, .3); this.wind.gain.setTargetAtTime(s.site.storm > 0 ? .2 + .1 * swell : .006 + .02 * s.site.snow, now, .5);
-    const drive = k?.kind === 'cross' && !k.fell ? .05 + .02 * Math.abs(k.v) : busy ? .055 : k?.kind === 'lift' ? .04 : 0; this.motor.g.gain.setTargetAtTime(drive, now, .12); this.motor.o.frequency.setTargetAtTime(k?.kind === 'cross' ? 40 + k.v * 5 : 44 + 6 * Math.sin(s.clock * 2), now, .15);
-    this.buzz.g.gain.setTargetAtTime(k?.kind === 'pour' && k.on ? .035 : 0, now, .04);
+    const drive = reading ? 0 : k?.kind === 'cross' && !k.fell ? .05 + .02 * Math.abs(k.v) : busy ? .055 : k?.kind === 'lift' ? .04 : 0; this.motor.g.gain.setTargetAtTime(drive, now, .12); this.motor.o.frequency.setTargetAtTime(k?.kind === 'cross' ? 40 + k.v * 5 : 44 + 6 * Math.sin(s.clock * 2), now, .15);
+    this.buzz.g.gain.setTargetAtTime(!reading && k?.kind === 'pour' && k.on ? .035 : 0, now, .04);
     this.gull -= dt; if (this.gull < 0 && s.site.storm === 0 && !s.site.snow) { this.gull = 7 + (s.clock * 13 % 11); for (let i = 0; i < 3; i++) this.tone(1350, i * .24, .2, .018, 'sawtooth', 860); }
     void clamp;
   }
