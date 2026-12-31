@@ -16,6 +16,12 @@
 <canvas id="view" aria-label="A 3D view of the job"></canvas>
 <main id="stage"></main>
 <div id="say" aria-live="polite" class="away"></div>
+<script>
+// Only for a browser that can't read the game itself. Kept to words the oldest ones know.
+function tooOld() { var w = document.getElementById('wait'); if (w) w.innerHTML = 'This browser can’t run the game.<br>It needs an up-to-date browser with WebGL 2 switched on.'; }
+window.addEventListener('error', tooOld);
+</script>
+<script nomodule>tooOld();</script>
 <script type="module">/*JS*/</script>
 </body>
 </html>

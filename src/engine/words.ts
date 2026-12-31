@@ -23,14 +23,19 @@ export const LEVEL: Record<Level, { name: string; note: string }> = {
 };
 export const START = { play: 'See the job board', pick: 'How hard?', about: 'What’s real, what’s made up',
   real: 'Every job on the board is a real one, at a real place, and the rules quoted in the game are real. Prices, rival bidders and what goes wrong on your site are made up. Open a job to see where the line runs.', spoiler: 'You haven’t built this one yet. This gives away what goes wrong.' };
-export const BOARD = { title: 'The job board', sub: 'Every job up here is open to bids.', job: 'Job', fresh: 'Not built yet', bays: (n: number) => `${n} of 3`, on: (level: string) => `on ${level}`,
+export const BOARD = { title: 'The job board', sub: 'Every job up here is open to bids.', job: 'Job', fresh: 'You haven’t built this one yet', bays: (n: number) => `${n} of 3`, on: (level: string) => `on ${level}`,
   back: 'Back', toTitle: 'Back to the title', toBoard: 'Back to the job board', driving: 'Driving to the site',
   kept: 'Your best result for each job is kept in this browser. It isn’t sent anywhere.', loose: 'This browser won’t keep your results, so they only last until you close the page.',
   clear: 'Clear my results', sure: 'Clear every result on the board? There’s no getting them back.', keep: 'Keep them', wipe: 'Clear them', cleared: 'Your results are cleared.' };
-export const HUD = { left: 'Left to spend', profit: 'Likely profit', loss: 'Likely loss', papers: 'Paperwork', close: 'Close', go: 'Carry on', skip: 'Skip ahead', sound: 'Sound', free: 'Free', notime: 'No time lost' };
+export const HUD = { left: 'Left to spend', profit: 'Likely profit', loss: 'Likely loss', papers: 'Paperwork', close: 'Close', go: 'Carry on', skip: 'Skip ahead', sound: 'Sound', free: 'Free', notime: 'No time lost',
+  paused: 'Paused. Press anywhere to carry on.' };
+/** Said on a hands-on job to somebody using a keyboard. */
+export const KEYS = { hold: 'Hold Space.', steer: 'The arrow keys steer.', tap: 'Press Space.', taps: (n: number) => `Press 1 to ${n}.`, stop: 'P stops the clock and opens the paperwork.' };
+export const QUIT = { title: 'Leave this job?', text: 'You’ve signed for it, and it isn’t finished. Nothing is saved until it is, so you’d start again from the bid.', stay: 'Stay on the job', leave: 'Leave it' };
+export const OOPS = { title: 'Something went wrong.', text: 'The game has hit a fault it can’t get past. Your results on the board are safe.', again: 'Start again' };
 
 export const DESK = { title: 'The bid', sub: 'Lowest price wins. Then you have to build it for that.', work: 'The work', spare: 'Spare money', margin: 'Profit',
-  total: 'Your price', send: 'Put the bid in', papers: 'Read the paperwork', spares: (share: number) => share ? Math.round(share * 100) + '%' : 'None', daily: (n: number) => `Every day on site costs another ${money(n)}.` };
+  total: 'Your price', send: 'Put the bid in', papers: 'Read the paperwork', spares: (share: number) => share ? Math.round(share * 100) + '%' : 'None', daily: (n: number, late = 0) => `Every day on site costs another ${money(n)}${late ? `, and ${money(late)} for being late` : ''}.` };
 export const LETTING = { title: 'The bids are opened', you: 'You', other: (n: number) => 'Bidder ' + 'BCDE'[n - 1],
   won: (left: string) => `You’re the low bidder. You left ${left} on the table.`, wonNote: 'That’s how far you were under the next price. Nobody gives it back.',
   lost: (by: string) => `You lost it by ${by}.`, sign: 'Sign the contract', again: 'Bid again' };
