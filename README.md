@@ -8,7 +8,9 @@ It's a teaching version. The rules are real and quoted word for word. The prices
 
 ## Play it
 
-You need [Node](https://nodejs.org) 22.6 or newer to build it, and nothing but a browser to play it.
+Play it at **[lowbidder.fakkeldy.ca](https://lowbidder.fakkeldy.ca)**, on a phone or a computer.
+
+To run your own copy, you need [Node](https://nodejs.org) 22.6 or newer to build it, and nothing but a browser to play it.
 
 ```bash
 npm install
@@ -47,6 +49,14 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 - `npm run test:browser` plays the built game in real time, once each with a mouse, touch and a keyboard. It takes about three minutes.
 - `node tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
 - `node tools/quotes.mjs` checks every quoted rule against the published documents.
+
+## Publish it
+
+The site is that one built file, on Cloudflare. `deploy/wrangler.jsonc` has the settings. Merging doesn't publish anything. From an up-to-date `main`:
+
+```bash
+npm run build && wrangler deploy -c deploy/wrangler.jsonc
+```
 
 ## Credits
 
