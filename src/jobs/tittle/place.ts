@@ -65,7 +65,7 @@ class Channel implements Place<Tittle> {
     }
     if (cross) return cross.fell ? ['fell', shot(0, 2.4, 0, 28, 12, 50 * wide, 14)] : ['cross', shot(clamp(cross.x, -22, 22) * (tall ? 1 : .7), 4.6, 0, 22, 9, tall ? 25 : 42, 12)];
     if (lift) return ['lift', tall ? shot(clamp((lift.x + lift.seat) / 2, -14, 14), 5.6, NEW, 10, 10, 25, 14) : shot(0, 5.6, NEW, 6, 8, 46, 14)];
-    if (k) return k.where === 'deck' ? ['over', tall ? shot(-2.4, 3, NEW + .5, -62, 33, 27, 15) : over] : ['wall', wall];        // On an upright phone, back far enough to see the end it starts from.
+    if (k) return k.where === 'deck' ? ['over', tall && k.kind === 'pour' ? shot(-2.4, 3, NEW + .5, -62, 33, 27, 15) : over] : ['wall', wall];        // On an upright phone, back far enough to see the end the pour starts from.
     const what = s.choice ?? s.beat?.what ?? s.card;
     if (/^(crane|setup|ask|letter|strip|drive|across|rent)$/.test(what) && s.site.wall === 0 && !s.site.dig) return ['crane', what === 'rent' ? shot(-20, 5, 8, 30, 14, 52 * wide, 20) : shot(-12, 3.4, 1, 38, 13, tall ? 34 : 54, 15)];
     if (what === 'barge') return ['barge', shot(-2, 2, 22, 12, 13, 46 * wide, 14)];
