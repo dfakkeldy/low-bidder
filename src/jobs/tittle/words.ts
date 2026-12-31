@@ -200,6 +200,7 @@ function paper(s: Tittle, id: string) {
   }
 }
 
+const MARKED: Words['marked'] = ['The bridge', 'The island'];
 const SIGNED = ['barsok', 'cover', 'approved', 'told'];
 export const words: Words<Tittle> = {
   name: 'Tittle Bridge', trap: 'The crane on the wrong side', place: 'Tittle Bridge, near Canso, Nova Scotia', pitch: 'A new one-lane bridge to Durrell’s Island. Open it, then take the old one down.',
@@ -214,6 +215,7 @@ export const words: Words<Tittle> = {
   task: (_s, k) => task(k as NonNullable<Tittle['task']>), live: (_s, k) => live(k as NonNullable<Tittle['task']>),
   winter: WINTER, shows: SHOWS, billed: (_s, d) => billed(d.billed ?? 0, d.id as DefectId, d.size),
   ending: (s, id) => ending(s, id as Ending),
-  marks(s) { const r = s.result!; return [{ title: 'The bridge', lines: [`${r.bridge}%`, 'sound'] }, { title: 'The island', lines: s.cut ? [days(s.cut), 'cut off'] : r.third > 97 ? ['Never', 'let down'] : ['Road', 'kept open'] }]; },
+  marked: MARKED,
+  marks(s) { const r = s.result!; return [{ title: MARKED[0], lines: [`${r.bridge}%`, 'sound'] }, { title: MARKED[1], lines: s.cut ? [days(s.cut), 'cut off'] : r.third > 97 ? ['Never', 'let down'] : ['Road', 'kept open'] }]; },
   diary: (s, e) => e.what === 'drive' && !s.cut ? '' : diaryLine(e.what),
 };

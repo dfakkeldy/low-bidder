@@ -2,16 +2,18 @@ import { dateOf } from './calendar.ts';
 import type { Job, Key } from './job.ts';
 import { esc, rule } from './paper.ts';
 import { costOf, firstBid, priceOf, type Bid, type Level, type Sim } from './sim.ts';
+import type { Results } from './results.ts';
 import type { Layout } from './stage.ts';
+import { bays, score, tender } from './tender.ts';
 import * as W from './words.ts';
 
 const el = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
 const BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.500h6l2 2.500h8v11.500H4z"/><path d="M8 13h8M8 16h5"/></svg>';
 const horn = (on: boolean) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${on ? '<path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>' : '<path d="M16 9.500l5 5M21 9.500l-5 5"/>'}</svg>`;
-/** Marks are little trusses: one to three bays standing. */
-const bays = (n: number) => `<svg viewBox="0 0 66 20" aria-hidden="true">${[0, 1, 2].map(i => `<path d="M${2 + i * 21} 18h19M${2 + i * 21} 18l6-15h7l6 15M${8 + i * 21} 3l3.500 15 3.500-15" fill="none" stroke="${i < n ? '#24684a' : '#cbbf9f'}" stroke-width="2.200" stroke-linejoin="round"/>`).join('')}</svg>`;
 
-export interface Acts { begin(l: Level): void; submit(b: Bid): void; choose(id: string): void; go(): void; home(): void; mute(): boolean;
+/** What's on the table. It's read afresh each time, so the job and the game can change under the page. */
+export interface Now { readonly job: Job; readonly sim: Sim; readonly jobs: readonly Job[]; readonly results: Results }
+export interface Acts { /** Put another job on the desk and build its picture, unless it's there already. */ load(id: string): Promise<void> | void; begin(l: Level): void; submit(b: Bid): void; choose(id: string): void; go(): void; home(): void; mute(): boolean;
   /** A button that fires once. */ press(id?: string): void;
   hold(k: Held, on: boolean): void; /** A quick tap on a button that's meant to be held. */ tap(k: Held): void }
 export type Held = Exclude<Key['act'], 'tap'>;
@@ -20,14 +22,17 @@ export class Hud {
   private sheet: HTMLElement | null = null; private key = ''; private live: (() => void) | null = null;
   private bar: HTMLElement; private info: HTMLElement; private tools: HTMLElement[]; private folder: HTMLElement | null = null; private back: HTMLElement | null = null;
   private bid: Bid = { spare: 0, margin: 0 }; private hands: Sim['task'] = null; private turns = 0;
-  private stage: HTMLElement; private say = document.getElementById('say')!; private now: { readonly job: Job; readonly sim: Sim }; private acts: Acts;
+  /** Which page is up before the bidding starts, when it came up, and the difficulty picked last. */
+  private at: 'title' | 'board' | 'drive' | 'levels' = 'title'; private since = 0; private level: Level = 'apprentice';
+  private stage: HTMLElement; private say = document.getElementById('say')!; private now: Now; private acts: Acts;
   muted = false;
-  /** now is read afresh each time, so the job and the game can change under it. */
-  constructor(stage: HTMLElement, now: { readonly job: Job; readonly sim: Sim }, acts: Acts) {
+  constructor(stage: HTMLElement, now: Now, acts: Acts) {
     this.stage = stage; this.now = now; this.acts = acts;
     this.bar = el(`<div id="bar"><div class="info"></div><div class="grow"></div><button class="tool" data-tool="papers" aria-label="${W.HUD.papers}">${BOOK}<span class="txt away">${W.HUD.papers}</span></button><button class="tool" data-tool="sound"></button></div>`); stage.append(this.bar);
     this.info = this.bar.querySelector('.info')!; this.tools = [...this.bar.querySelectorAll<HTMLElement>('.tool')];
     this.tools[0].onclick = () => this.papers(); this.tools[1].onclick = () => { this.muted = this.acts.mute(); this.strip(); };
+    // The second half of a double click must not press whatever came up under it. Keys have no such trouble.
+    stage.addEventListener('click', e => { if (e.detail && this.s.mode === 'title' && performance.now() - this.since < 250) e.stopPropagation(); }, true);
   }
   private get s() { return this.now.sim; }
   private get words() { return this.now.job.words; }
@@ -46,7 +51,7 @@ export class Hud {
   update() {
     const s = this.s, k = s.task;
     if (k !== this.hands) { this.hands = k; this.turns++; }
-    const key = [this.now.job.id, s.mode, s.choice, s.card, s.beat?.what, k ? this.turns : '', s.showing?.id, s.mode === 'choice' ? s.options.map(o => o.id) : '', s.mode === 'winter' ? s.today : '', s.tries].join('|');
+    const key = [this.now.job.id, s.mode, s.mode === 'title' ? this.at : '', s.choice, s.card, s.beat?.what, k ? this.turns : '', s.showing?.id, s.mode === 'choice' ? s.options.map(o => o.id) : '', s.mode === 'winter' ? s.today : '', s.tries].join('|');
     if (key !== this.key) { this.key = key; this.render(); }
     this.live?.();
     this.strip();
@@ -61,7 +66,7 @@ export class Hud {
     const face = String(this.muted); if (this.tools[1].dataset.k !== face) { this.tools[1].dataset.k = face; this.tools[1].innerHTML = horn(!this.muted); this.tools[1].setAttribute('aria-label', `${W.HUD.sound} ${this.muted ? 'off' : 'on'}`); }
   }
   private put(node: HTMLElement | null, words = '') {
-    this.sheet?.remove(); this.stage.querySelector('.shade')?.remove(); this.sheet = node; this.live = null;
+    this.sheet?.remove(); this.stage.querySelector('.shade')?.remove(); this.sheet = node; this.live = null; this.since = performance.now();
     if (node) { this.stage.append(node); node.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }); }
     if (words) this.say.textContent = words;
   }
@@ -70,7 +75,7 @@ export class Hud {
   private render() {
     const s = this.s;
     switch (s.mode) {
-      case 'title': return this.title();
+      case 'title': return this[this.at]();
       case 'desk': return this.desk();
       case 'letting': return this.letting();
       case 'lost': case 'beat': return this.doing();
@@ -81,22 +86,45 @@ export class Hud {
       case 'end': return this.end();
     }
   }
+  // ---------------------------------------------------------------- the title, the job board and how hard
+  /** Turn to another page before the bidding starts. */
+  private to(at: Hud['at']) { this.at = at; this.key = ''; this.update(); this.sheet?.querySelector('[data-first]')?.scrollIntoView({ block: 'nearest' }); if (at === 'title') this.sheet?.querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true }); }
+  private top(title: string, back: string) { return `<div class="top"><div>${title}</div><button class="shut" data-back aria-label="${back}">${W.BOARD.back}</button></div>`; }
   private title() {
     const t = el(`<div id="title"><h1>${W.TITLE.replace(' ', '<br>')}</h1><p class="tag">${W.TAG}</p><button class="btn">${W.START.play}</button><button class="btn second">${W.START.about}</button><small>${this.words.place}. ${W.SIMPLE}</small></div>`);
-    const [play, about] = t.querySelectorAll('button'); play.onclick = () => this.levels(); about.onclick = () => this.about();
+    const [play, about] = t.querySelectorAll('button'); play.onclick = () => this.to('board'); about.onclick = () => this.about(true);
     this.put(t); this.stage.prepend(el('<div class="shade"></div>'));
   }
-  private levels() {
-    const n = el(`<section class="sheet"><div class="in"><h2>${W.START.pick}</h2><div class="opts">${(Object.keys(W.LEVEL) as Level[]).map((l, i) => `<button class="opt" data-l="${l}" ${i ? '' : 'data-first'}><b>${W.LEVEL[l].name}</b><span>${W.LEVEL[l].note}</span></button>`).join('')}</div></div></section>`);
-    n.querySelectorAll<HTMLElement>('[data-l]').forEach(b => b.onclick = () => { this.bid = firstBid(this.s.book); this.acts.begin(b.dataset.l as Level); });
-    const shade = this.stage.querySelector('.shade'); this.put(n); shade?.remove();
+  private board() {
+    const { job, jobs, results } = this.now, B = W.BOARD;
+    const n = el(`<section class="sheet board ${jobs.length > 4 ? 'three' : jobs.length > 2 ? 'two' : ''}"><div class="in">${this.top(`<h2>${B.title}</h2><p class="quiet">${B.sub}</p>`, B.toTitle)}
+      <ol class="tenders">${jobs.map((j, i) => `<li><button class="tender" data-job="${j.id}" ${j === job ? 'data-first' : ''}>${tender(j.words, i + 1, results.top(j.id))}</button></li>`).join('')}</ol><div class="foot"></div></div></section>`), foot = n.querySelector('.foot')!;
+    const on = (what: string, fn: () => void) => { const b = foot.querySelector<HTMLElement>(`[data-${what}]`); if (b) b.onclick = fn; return b; };
+    const note = () => { foot.innerHTML = `<p class="quiet">${results.kept ? B.kept : B.loose}</p>${results.any ? `<button class="small" data-clear>${B.clear}</button>` : ''}`; return on('clear', ask); };
+    const ask = () => {
+      foot.innerHTML = `<p><b>${B.sure}</b></p><div class="both"><button class="btn second" data-keep>${B.keep}</button><button class="btn" data-wipe>${B.wipe}</button></div>`; this.since = performance.now(); this.say.textContent = B.sure;
+      on('keep', () => note()?.focus()); on('wipe', () => { results.clear(); this.to('board'); this.say.textContent = B.cleared; }); foot.scrollIntoView({ block: 'nearest' }); foot.querySelector<HTMLElement>('[data-keep]')!.focus({ preventScroll: true });
+    };
+    n.querySelectorAll<HTMLElement>('[data-job]').forEach(b => b.onclick = () => void this.pick(b.dataset.job!)); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.to('title');
+    note(); this.put(n, B.title);
   }
+  private async pick(id: string) { if (id !== this.now.job.id) { this.to('drive'); await this.acts.load(id); } this.to('levels'); }
+  private drive() { this.put(el(`<div class="doing road"><span>${W.BOARD.driving}</span></div>`), W.BOARD.driving); }
+  private levels() {
+    const { job, results } = this.now;
+    const n = el(`<section class="sheet pick"><div class="in">${this.top(`<div class="who">${this.words.name}</div><h2>${W.START.pick}</h2>`, W.BOARD.toBoard)}<div class="opts">${(Object.keys(W.LEVEL) as Level[]).map(l => { const b = results.best(job.id, l); return `<button class="opt" data-l="${l}" ${l === this.level ? 'data-first' : ''}><b>${W.LEVEL[l].name}</b><span>${W.LEVEL[l].note}</span>${b ? score(this.words, b) : ''}</button>`; }).join('')}</div></div></section>`);
+    n.querySelectorAll<HTMLElement>('[data-l]').forEach(b => b.onclick = () => { this.bid = firstBid(this.s.book); this.acts.begin(this.level = b.dataset.l as Level); }); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.to('board');
+    this.put(n, `${this.words.name}. ${W.START.pick}`);
+  }
+
+  /** Put this game away and go back to the board. */
+  private leave(at: Hud['at'] = 'board') { this.acts.home(); this.to(at); }
 
   // ---------------------------------------------------------------- the desk and the letting
   private desk() {
     const k = this.s.book, D = W.DESK, R = this.words.desk, b = this.bid;
     const seg = (name: string, items: (readonly [string | number, string, string?])[], two = false) => `<div class="seg ${two ? 'two' : ''}" data-seg="${name}">${items.map(([v, t, n]) => `<button data-v="${v}">${t}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</div>`;
-    const n = el(`<section class="sheet desk"><div class="in"><h2>${D.title}</h2><p class="quiet">${D.sub}</p>
+    const n = el(`<section class="sheet desk"><div class="in">${this.top(`<h2>${D.title}</h2><p class="quiet">${D.sub}</p>`, W.BOARD.toBoard)}
       <button class="btn second" data-papers data-first>${D.papers}</button>
       <div class="row"><header><h3>${D.work}</h3><span class="num">${W.money(k.work)}</span></header><p class="quiet">${R.work}</p></div>
       ${k.rows.map(r => `<div class="row"><header><h3>${R.rows[r.id].title}</h3><span class="num" data-n="${r.id}"></span></header>${seg(r.id, r.options.map(o => [o.v, ...R.rows[r.id].options[o.v]] as const), R.rows[r.id].two)}</div>`).join('\n      ')}
@@ -111,7 +139,7 @@ export class Hud {
       n.querySelectorAll<HTMLElement>('[data-seg]').forEach(g => g.querySelectorAll<HTMLElement>('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === String(b[g.dataset.seg!]))))); };
     n.querySelectorAll<HTMLElement>('[data-seg] button').forEach(x => x.onclick = () => { const id = x.parentElement!.dataset.seg!; b[id] = id === 'spare' ? +x.dataset.v! : k.rows.find(r => r.id === id)!.options.find(o => String(o.v) === x.dataset.v)!.v; show(); });
     n.querySelector<HTMLInputElement>('#margin')!.oninput = e => { b.margin = +(e.target as HTMLInputElement).value; show(); };
-    n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers();
+    n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers(); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.leave();
     show(); this.put(n, `${D.title}. ${D.sub}`);
   }
   private letting() {
@@ -121,7 +149,7 @@ export class Hud {
       const upto = Math.min(s.bids.length, Math.floor(s.t / .9)); if (upto === shown) return; shown = upto;
       const low = Math.min(...s.bids.slice(0, upto).map(b => b.amount));
       rows.forEach((r, i) => { const b = s.bids[i]; if (i < upto) { r.className = (b.who ? '' : 'you ') + (b.amount === low ? 'low' : ''); r.innerHTML = `<span>${b.who ? L.other(b.who) : L.you}</span><span>${W.money(b.amount)}</span>`; } });
-      if (upto === s.bids.length) { const o = n.querySelector('[data-out]')!, won = s.won; o.innerHTML = `<p><b>${won ? L.won(W.money(s.table)) : L.lost(W.money(s.price - s.lowRival))}</b> ${won ? L.wonNote : this.words.lost}</p>${this.rule('award')}<button class="btn">${won ? L.sign : L.again}</button>`; const b = o.querySelector<HTMLElement>('.btn')!; b.onclick = () => { this.acts.go(); if (!won) this.acts.go(); }; b.focus({ preventScroll: true }); this.say.textContent = o.querySelector('p')!.textContent!; }
+      if (upto === s.bids.length) { const o = n.querySelector('[data-out]')!, won = s.won; o.innerHTML = `<p><b>${won ? L.won(W.money(s.table)) : L.lost(W.money(s.price - s.lowRival))}</b> ${won ? L.wonNote : this.words.lost}</p>${this.rule('award')}<button class="btn">${won ? L.sign : L.again}</button>${won ? '' : `<button class="btn second" data-back>${W.BOARD.toBoard}</button>`}`; o.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => this.leave()); const b = o.querySelector<HTMLElement>('.btn')!; b.onclick = () => { this.acts.go(); if (!won) this.acts.go(); }; b.focus({ preventScroll: true }); this.say.textContent = o.querySelector('p')!.textContent!; }
     };
   }
 
@@ -176,10 +204,10 @@ export class Hud {
     const back = (what: string) => { const d = s.defects.find(x => 'show-' + x.id === what); return d ? `<p class="back">${W.traced(d.day, this.words.shows[d.id].cause)} ${W.saved(d.saved)}</p>` : ''; };
     const n = el(`<section class="sheet long"><div class="in"><h2>${E.title}</h2><p>${E.text}</p>
       <div class="marks">${[{ title: S.books, lines: [r.profit < 0 ? S.loss : S.profit, W.money(Math.abs(r.profit))] }, ...this.words.marks(s)].map((m, i) => `<div><h3>${m.title}</h3><b>${m.lines[0]}<br>${m.lines[1]}</b>${bays(r.stars[i])}</div>`).join('')}</div>
-      <button class="btn" data-again>${S.again}</button><button class="btn second" data-real>${S.real}</button>
+      <button class="btn" data-again>${S.again}</button><button class="btn second" data-board>${W.BOARD.title}</button><button class="btn second" data-real>${S.real}</button>
       <h3 class="sec">${S.diary}</h3><ol class="diary">${diary.map(e => `<li class="${e.kind}"><time>${W.shortDate(e.day)}${e.day > s.certificate + 365 && s.certificate ? `<br>${W.afterYears(e.day, s.certificate)}` : ''}</time><p>${e.line}</p><em>${e.cost ? W.money(e.cost) : ''}</em>${back(e.what)}</li>`).join('')}</ol>
       <h3 class="sec">${S.account}</h3><table class="acct">${rows.filter(([, v]) => Math.round(v)).map(([t, v]) => `<tr><td>${t}</td><td>${W.money(v)}</td></tr>`).join('')}<tr><td>${r.profit < 0 ? S.loss : S.profit}</td><td>${W.money(Math.abs(r.profit))}</td></tr></table></div></section>`);
-    n.querySelector<HTMLElement>('[data-again]')!.onclick = () => this.acts.home(); n.querySelector<HTMLElement>('[data-real]')!.onclick = () => this.about();
+    for (const [k, at] of [['again', 'levels'], ['board', 'board']] as const) n.querySelector<HTMLElement>(`[data-${k}]`)!.onclick = () => this.leave(at); n.querySelector<HTMLElement>('[data-real]')!.onclick = () => this.about();
     this.put(n, `${E.title}. ${E.text}`);
   }
 
@@ -199,13 +227,18 @@ export class Hud {
     f.querySelectorAll<HTMLElement>('[data-tab]').forEach(b => b.onclick = () => { const was = this.back; this.papers(b.dataset.tab); this.back = was; this.folder?.querySelector<HTMLElement>('[aria-selected=true]')?.focus(); });
     f.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
-  about() {
-    this.open(`<div class="page"><div class="top"><div><h2>${W.SCORE.real}</h2></div><button class="shut">${W.HUD.close}</button></div><ul class="story">${this.facts.story.map(l => `<li>${l.text}<a href="${l.url}" target="_blank" rel="noopener">${l.from}</a></li>`).join('')}</ul><h3 class="sec" style="font:800 21px/1.2 Head;margin-top:24px">${W.SCORE.madeup}</h3><ul class="made">${this.facts.madeUp.map(t => `<li>${t}</li>`).join('')}</ul><p class="quiet" style="margin-top:16px">${this.facts.credit}</p></div>`, W.SCORE.real);
+  /** What's real and what's made up: the job just finished or, from the title, every job, with the ones not built yet kept shut because they give the job away. */
+  about(all = false) {
+    const { job, jobs, results } = this.now, S = W.SCORE, made = `<h3 class="sec invented">${S.madeup}</h3>`;
+    const body = (j: Job) => { const F = j.facts; return `<ul class="story">${F.story.map(l => `<li>${l.text}<a href="${l.url}" target="_blank" rel="noopener">${l.from}</a></li>`).join('')}</ul>${made}<ul class="made">${F.madeUp.map(t => `<li>${t}</li>`).join('')}</ul><p class="quiet" style="margin-top:16px">${F.credit}</p>`; };
+    const inner = all ? `<p style="margin:9px 0 14px">${W.START.real}</p>${jobs.map(j => `<details class="real" data-real="${j.id}"><summary><b>${j.words.name}</b>${results.top(j.id) ? '' : `<small>${W.START.spoiler}</small>`}</summary>${body(j)}</details>`).join('')}` : body(job);
+    this.open(`<div class="page"><div class="top"><div><h2>${all ? W.START.about : S.real}</h2></div><button class="shut">${W.HUD.close}</button></div>${inner}</div>`, all ? W.START.about : S.real);
   }
-  /** Number keys pick an option or press a button, Enter carries on. */
+  /** Number keys pick a job or an option, or press a button. Enter carries on. Escape shuts the folder, or goes back a page before the bidding starts. */
   press(key: string) {
     if (this.folder) { if (key === 'Escape') this.shut(); return; }
-    if (/^[1-9]$/.test(key)) this.sheet?.querySelectorAll<HTMLElement>('.opt, [data-k=tap]')[+key - 1]?.click();
+    if (key === 'Escape') (this.sheet?.querySelector<HTMLElement>('[data-keep]') ?? this.sheet?.querySelector<HTMLElement>('[data-back]'))?.click();
+    if (/^[1-9]$/.test(key)) this.sheet?.querySelectorAll<HTMLElement>('.opt, .tender, [data-k=tap]')[+key - 1]?.click();
     if (key === 'p') this.papers();
   }
 }

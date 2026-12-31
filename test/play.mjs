@@ -4,12 +4,13 @@
 // Every press goes through the browser the way a person's would. Nothing is called from inside the game.
 import { mkdirSync } from 'node:fs';
 import { open } from '../tools/browser.mjs';
+import { BOARD } from '../src/engine/words.ts';
 import { ALL } from './drive.mjs';
 const args = process.argv.slice(2), only = args.filter(a => a.startsWith('--job=')).map(a => a.slice(6)), named = args.filter(a => !a.startsWith('--')), kinds = named.length ? named : ['mouse', 'touch', 'sideways', 'keys'], wait = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync('test-results/play', { recursive: true });
 const LIMIT = 300_000;
 let bad = 0;
-for (const { job: { id: job }, how } of ALL.filter(j => !only.length || only.includes(j.job.id))) {      // One job at a time, so a slow machine is never asked for more than four windows.
+for (const { job: { id: job, words: { trap } }, how } of ALL.filter(j => !only.length || only.includes(j.job.id))) {      // One job at a time, so a slow machine is never asked for more than four windows.
 const results = await Promise.all(kinds.map(async kind => {
   const side = kind === 'sideways', phone = side || kind === 'touch', { browser, page, problems } = await open({ width: side ? 640 : phone ? 360 : 1100, height: side ? 360 : phone ? 740 : 720, touch: phone, query: 'mute&seed=7&job=' + job });
   const cdp = await page.context().newCDPSession(page), started = Date.now(), hands = {};
@@ -31,10 +32,12 @@ const results = await Promise.all(kinds.map(async kind => {
   }
   /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. */
   const spotFor = ([u, w]) => page.evaluate(([u, w]) => { let best = null, miss = 9; for (let y = 90; y < innerHeight - 40; y += 14) for (let x = 6; x < innerWidth; x += 12) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = job.world.point(x, y, job.sim), off = p && Math.max(Math.abs(p.u - u), w === null ? 0 : Math.abs(p.v - w)); if (p && off < miss) { miss = off; best = [x, y]; } } return miss < .08 ? best : null; }, [u, w ?? null]);
+  const card = `[data-job=${job}]`, no = String(ALL.findIndex(j => j.job.id === job) + 1), sure = (ok, what) => { if (!ok) throw new Error(what); };
   let err = '', leaned = false;
   try {
-    await wait(700); await press('#title .btn'); await wait(300); await press('[data-l=foreman]', '2'); await wait(400);
-    await press('[data-papers]'); await wait(200); await press(`[data-tab=${how.look.tab}]`); await wait(200); if (!how.look.find.test(await page.textContent('.folder'))) throw new Error('what a sharp reader looks for is not on the ' + how.look.tab + ' page'); if (kind === 'keys') await page.keyboard.press('Escape'); else await press('.shut');
+    await wait(700); await press('#title .btn'); await wait(300); const notice = await page.textContent(card); sure(notice.includes(BOARD.fresh) && !notice.includes(trap), 'the board says too much about a job nobody has played: ' + notice);
+    await press(card, no); await wait(300); await press('[data-l=foreman]', '2'); await wait(400);
+    await press('[data-papers]'); await wait(200); await press(`[data-tab=${how.look.tab}]`); await wait(200); if (!how.look.find.test(await page.textContent('.folder'))) throw new Error('what a sharp reader looks for is not on the ' + how.look.tab + ' page'); if (kind === 'keys') await page.keyboard.press('Escape'); else await press('.folder .shut');
     for (const [row, v] of Object.entries(how.bid)) if (row !== 'margin' && row !== 'spare') await press(`[data-seg=${row}] [data-v="${v}"]`); await press('[data-send]');
     let was = '', since = 0, peeked = false, tapped = false;
     while (Date.now() - started < LIMIT) {
@@ -54,7 +57,7 @@ const results = await Promise.all(kinds.map(async kind => {
         const spill = await page.evaluate(() => { const d = document.querySelector('.doing'), b = d?.querySelector('button')?.getBoundingClientRect(), a = d?.getBoundingClientRect(); return a && (a.left < 0 || a.right > innerWidth || b.right > a.right || d.scrollWidth > d.clientWidth + 1) ? d.textContent : ''; }); if (spill) throw new Error('a caption runs off the screen: ' + spill);
         if (!peeked && kind !== 'keys' && s.t > .3) {       // The paperwork has to open while the days are running.
           const p = await middle('[data-tool=papers]'); if (phone) { await finger('touchStart', [p]); await wait(90); await finger('touchEnd', []); } else { await page.mouse.move(...p); await page.mouse.down(); await wait(90); await page.mouse.up(); }
-          await wait(150); if (!await page.locator('.folder').count()) throw new Error('the paperwork would not open while the days were running'); await press('.shut'); peeked = true;
+          await wait(150); if (!await page.locator('.folder').count()) throw new Error('the paperwork would not open while the days were running'); await press('.folder .shut'); peeked = true;
         }
         if (s.t > .4 && await page.locator('.doing button').count()) await press('.doing button').catch(() => {}); }
       else if (s.mode === 'choice' && s.t > .35) { const a = how.careful[s.choice], id = typeof a === 'function' ? a(s) : a; await press(`[data-o=${id}]`, String(s.options.findIndex(o => o.id === id) + 1)); }
@@ -75,8 +78,14 @@ const results = await Promise.all(kinds.map(async kind => {
   } catch (e) { err = e.message; }
   await wait(600); await page.screenshot({ path: `test-results/play/${job}-${kind}.png` });
   const end = await page.evaluate(() => { const s = job.sim; return { mode: s.mode, at: s.choice ?? s.card ?? '', ending: s.result?.ending, profit: s.result?.profit, bridge: s.result?.bridge, slips: s.diary.filter(d => d.kind === 'bad' || d.kind === 'caught').map(d => d.what), scale: job.world.scale }; });
-  // From the end card, back to the title.
-  if (!err && end.mode === 'end') { await press('[data-again]').catch(e => { err = e.message; }); await wait(400); if (!await page.locator('#title').count()) err ||= 'Bid again did not lead back to the start'; }
+  // From the last page to the board, with the result on it, back through the job to the title, and again after the page is loaded afresh.
+  if (!err && end.mode === 'end') try {
+    const told = async when => { const t = await page.textContent(card); sure(t.includes(trap) && t.includes('on Foreman') && !t.includes(BOARD.fresh), `the board does not show the result ${when}: ${t}`); };
+    await press('[data-board]'); await wait(400); await told('after the last page'); await press(card, no); await wait(400); sure(await page.locator('[data-l=foreman] .score').count() && !await page.locator('[data-l=low] .score').count(), 'the result is not on its own difficulty');
+    await press('[data-back]', 'Escape'); await wait(400); await press('[data-back]', 'Escape'); await wait(400); sure(await page.locator('#title').count(), 'no way back to the title');
+    await page.reload(); await page.waitForFunction(() => document.body.classList.contains('ready')); await wait(400); await press('#title .btn'); await wait(400); await told('the next time');
+    await press('[data-clear]'); await wait(400); await press('[data-wipe]'); await wait(400); sure((await page.textContent(card)).includes(BOARD.fresh), 'the results would not clear');
+  } catch (e) { err = 'after the end: ' + e.message; }
   await browser.close();
   return { job, kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), leaned, problems, err };
 }));

@@ -22,12 +22,16 @@ npm run build
 
 Open `dist/index.html`. It's one file, and it works with no internet. A quick job takes a few minutes. Reading the paperwork takes longer, and pays.
 
+Start at the job board. Every job on it is open. Pick one, pick how hard, put your price in, and build it. When you've finished a job, its card shows your best result: three marks and the money. The last page leads back to the board, or straight to another try.
+
+Your best result for each job stays in your browser, with the sound setting. Nothing is sent anywhere. **Clear my results**, under the board, wipes them.
+
 | | Pick an answer | Drive, vibrate, lower | Steer the steel | Lay bars |
 |---|---|---|---|---|
 | Mouse or touch | Press it | Hold the button, or hold on the concrete | Arrows on screen | Drag across the cage |
 | Keyboard | **1** to **5**, or Tab and Enter | Hold **Space** | **←** **→** | **Space** |
 
-Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperwork.
+Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperwork. On the job board, a card's number picks it, and **Esc** goes back.
 
 ## Change it
 
@@ -36,7 +40,8 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 | `src/jobs/tittle/` | Level 1: its rules, words, facts, map and picture. Every job has a folder like it |
 | `src/board.ts` | The list of jobs, one line each |
 | `src/engine/sim.ts`, `tasks.ts`, `calendar.ts` | What every job shares: the letting, the running order, the money, the winter, the hands-on jobs. No picture in it |
-| `src/engine/ui.ts`, `words.ts`, `paper.ts`, `style.css` | Cards, the paperwork folder, the top bar, and the words all jobs share |
+| `src/engine/ui.ts`, `tender.ts`, `words.ts`, `paper.ts`, `style.css` | The job board, cards, the paperwork folder, the top bar, and the words all jobs share |
+| `src/engine/results.ts` | The best result for each job, kept in the browser |
 | `src/engine/stage.ts`, `land.ts`, `rigs.ts`, `kit.ts`, `art.ts` | The picture: camera, country, machines, people |
 | `src/engine/sound.ts` | Every sound, made in code |
 | `docs/BRIEF.md` | What the game is meant to be, and the rules for changing it |
@@ -47,7 +52,7 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 
 `npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes a few seconds. These need Edge or Chrome:
 
-- `npm run test:browser` plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about three minutes.
+- `npm run test:browser` looks over the job board, then plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about four minutes.
 - `node --experimental-strip-types tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
 - `node --experimental-strip-types tools/quotes.mjs` checks every quoted rule against the published documents.
 

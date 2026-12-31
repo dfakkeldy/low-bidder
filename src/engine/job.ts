@@ -46,6 +46,7 @@ export interface Words<S extends Sim = Sim> {
   billed(s: S, d: Defect): string;
   ending(s: S, id: string): { title: string; text: string };
   marks(s: S): [bridge: Mark, third: Mark];        // The engine does the books.
+  marked: [bridge: string, third: string];         // The titles of those two marks, for the job board: "The bridge", "The island".
   diary(s: S, e: Entry): string;                   // Nothing leaves the line out.
 }
 

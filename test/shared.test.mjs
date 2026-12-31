@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dateOf } from '../src/engine/calendar.ts';
 import { esc } from '../src/engine/paper.ts';
 import { priceOf, random } from '../src/engine/sim.ts';
+import { score, tender } from '../src/engine/tender.ts';
 import * as E from '../src/engine/words.ts';
 import { ALL, LEVELS, PLAYERS, anything, play } from './drive.mjs';
 let n = 0;
@@ -32,7 +33,7 @@ for (const { job, how } of ALL) {
     for (let seed = 0; seed < 600; seed++) {
       const { s } = play({ job, how }, { level: LEVELS[seed % 3], seed, player: seed % 4 ? anything(how, random(seed * 13 + 5)) : {}, hands: seed % 5 ? 1 : 0, watch });
       for (const e of s.diary) { const line = W.diary(s, e); if (line === '') continue; assert.notEqual(line, e.what, 'the diary has no line for ' + e.what); good(line, `${name} diary ${e.what}`); }
-      const e = W.ending(s, s.result.ending); good(e.title, s.result.ending); good(e.text, s.result.ending); for (const m of W.marks(s)) for (const t of [m.title, ...m.lines]) good(t, name + ' marks');
+      const e = W.ending(s, s.result.ending); good(e.title, s.result.ending); good(e.text, s.result.ending); for (const m of W.marks(s)) for (const t of [m.title, ...m.lines]) good(t, name + ' marks'); assert.deepEqual(W.marks(s).map(m => m.title), W.marked, name + ': the board and the last page name the marks differently');
       const sum = s.diary.reduce((n, e) => n + e.cost + e.days * s.book.daily, 0); assert.ok(Math.abs(sum - s.spent) < 5, `${name} ${seed}: the diary adds to ${sum}, the books say ${s.spent}`);
       for (const d of s.defects) if (d.state === 'showed') assert.ok(d.day <= s.certificate && d.shown > s.certificate && d.saved >= 0, `${name} ${seed}: ${d.id}`);
     }
@@ -44,6 +45,12 @@ for (const { job, how } of ALL) {
   });
   test(`${name}: above Apprentice, nobody gives the trap away before it closes`, () => {
     assert.ok(early.size > 5, `only ${early.size} lines before it`); for (const [t, at] of early) assert.doesNotMatch(t, how.hints.never, at + ': ' + t); assert.doesNotMatch(W.pitch, how.hints.never);
+  });
+  test(`${name}: the job board keeps the trap to itself until the job is finished once`, () => {
+    const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), best = { stars: [0, 2, 3], profit: -4000, level: 'low' }, before = text(tender(W, 1)), after = text(tender(W, 1, best));
+    good(before, name + ' card'); good(after, name + ' card, finished'); assert.ok(!before.toLowerCase().includes(W.trap.toLowerCase()), before); assert.doesNotMatch(before, how.hints.never); if (how.hints.board) assert.doesNotMatch(before, how.hints.board);
+    assert.ok(before.startsWith('Job 1 ' + W.name)); assert.ok(before.includes(W.pitch) && before.includes(E.BOARD.fresh)); assert.ok(after.startsWith('Job 1 ' + W.trap)); assert.ok(after.includes(W.name) && after.includes('Loss $4,000 on Low bidder') && !after.includes(E.BOARD.fresh));
+    for (const [i, t] of [E.SCORE.books, ...W.marked].entries()) for (const card of [after, text(score(W, best))]) assert.ok(card.includes(`${t} ${best.stars[i]} of 3`), card);
   });
   test(`${name}: a sharp reader can find it in the folder, with every rule quoted`, () => {
     const s = job.rules(); s.begin('foreman', 1); let all = '';
@@ -68,7 +75,7 @@ for (const { job, how } of ALL) {
   test(`${name}: the same seed plays the same game`, () => { const a = play({ job, how }, { seed: 9, player: how.rushed }).s, b = play({ job, how }, { seed: 9, player: how.rushed }).s; assert.equal(a.spent, b.spent); assert.deepEqual(a.diary, b.diary); });
 }
 test('house style: nobody is he or she, and no long dashes', () => {
-  assert.ok(read.size > 200, read.size + ' lines'); for (const w of [E.TITLE, E.TAG, E.SIMPLE, ...Object.values(E.LEVEL).flatMap(l => [l.name, l.note])]) read.set(w, 'title');
+  assert.ok(read.size > 200, read.size + ' lines'); for (const w of [E.TITLE, E.TAG, E.SIMPLE, ...Object.values(E.START), ...Object.values(E.BOARD).filter(t => typeof t === 'string'), E.BOARD.bays(2), E.BOARD.on(E.LEVEL.low.name), ...Object.values(E.LEVEL).flatMap(l => [l.name, l.note])]) read.set(w, 'title');
   for (const [t, at] of read) { assert.doesNotMatch(t, /\b(he|she|him|his|her|hers)\b/i, at + ': ' + t); assert.doesNotMatch(t.replace(/<[^>]+>/g, ' '), /—|--/, at + ': ' + t); }
 });
 test('the calendar has no leap years', () => { assert.deepEqual(dateOf(365), { month: 12, date: 31, year: 0 }); assert.deepEqual(dateOf(366), { month: 1, date: 1, year: 1 }); });
