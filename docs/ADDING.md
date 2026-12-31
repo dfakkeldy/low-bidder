@@ -183,8 +183,9 @@ You don't have to do anything for these, but don't work round them:
 
 - A page ignores a press that began in its first half second, so a double click can't answer a question nobody has read. A hold button still held after that starts to work. Keys aren't held back.
 - The page is drawn afresh at every step, so the same question can be asked twice running.
-- An error in one frame is written to the console and the game goes on. After thirty in a row it says so and offers to start again. Look at the console: a level that runs isn't always a level with no errors.
-- On a slow phone the game keeps proper time and gives up sharpness, then shadows. `world.shade` says if there are shadows. Turn a light's `castShadow` on or off yourself and every shader is made again, which stops the game for a third of a second.
+- An error in one frame, or in one press, is written to the console and the game goes on. After thirty bad frames in a row, or three presses, it says so and offers to start again. Look at the console: a level that runs isn't always a level with no errors.
+- An error that stops the running order ends the game with that same message, because nobody can tell what the step left undone. That's one in a `do`, a `make()`, `skips()`, `finished()` or `stormy()`. So does an `order()` that doesn't end with `finish()`.
+- On a slow phone the game keeps proper time and gives up sharpness, then shadows. A screen held to 30 frames a second by a battery saver keeps both. `world.shade` says if there are shadows. Turn a light's `castShadow` on or off yourself and every shader is made again, which stops the game for a third of a second.
 - Everything in the place is drawn once, hidden things too, while it's being built, so nothing has to be prepared in the middle of a job. Build it all then. A mesh or a material made later stops the game the first time it's seen.
 - Things that are hidden cost nothing if you skip their loops: test `visible` before you move a few hundred stones.
 

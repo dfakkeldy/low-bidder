@@ -4,7 +4,7 @@ import { Results } from './engine/results.ts';
 import type { Input, Sim } from './engine/sim.ts';
 import { Sound } from './engine/sound.ts';
 import { World } from './engine/stage.ts';
-import { Hud, type Held } from './engine/ui.ts';
+import { Hud, type Acts, type Held } from './engine/ui.ts';
 import { OOPS } from './engine/words.ts';
 
 const query = new URLSearchParams(location.search), manual = query.has('manual');     // Tests move time themselves.
@@ -20,6 +20,10 @@ let dead = false;
 function broken(e: unknown): never { dead = true; stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>'; throw e; }
 /** Something has gone wrong in the game itself, frame after frame. Say so, with a way out. */
 function stuck() { dead = true; stage.innerHTML = `<div id="broken"><b>${OOPS.title}</b><span>${OOPS.text}</span><button class="btn">${OOPS.again}</button></div>`; stage.querySelector('button')!.onclick = () => { removeEventListener('beforeunload', ask); location.reload(); }; }
+/** A press that goes wrong is reported and got over, like a bad frame. After three in a row that did nothing else, it's no use asking for a fourth. A drag counts once. */
+let slips = 0, slipped = 0;
+function attempt<T>(press: () => T) { try { const got = press(); slips = 0; return got; } catch (e) { const t = performance.now(); if (t - slipped > 250) { console.error(e); if (++slips > 2) stuck(); } slipped = t; } }
+const safe = <A extends object>(acts: A) => Object.fromEntries(Object.entries(acts).map(([name, act]) => [name, (...a: unknown[]) => attempt(() => act(...a))])) as A;
 let world: World;
 sound.own = job.sounds ?? {};
 try { world = new World(canvas); world.load(job, sim); } catch (e) { broken(e); }
@@ -36,11 +40,11 @@ function fresh() { const tries = sim.tries; sim = job.rules(); sim.tries = tries
 function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); try { world.load(job, sim); } catch (e) { broken(e); } sound.own = job.sounds ?? {}; stale = true; step = 'sharp'; frames = -5; spent = worst = before = 0; tick(1 / 60, undefined, true); }
 /** Once what's on the page has been painted. Building a place can hold a phone up for a moment. */
 const painted = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
-const hud = new Hud(stage, now, {
+const hud = new Hud(stage, now, safe<Acts>({
   async load(id) { const next = JOBS.find(j => j.id === id); if (next && next !== job) { await painted(); load(next); } },
   begin(l) { sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home: fresh, stay: mark, press(id) { sim.tap(undefined, id); },
-  mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
+  mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } }));
 hud.muted = sound.muted;
 
 const fingers = new Map<number, { x: number; y: number }>(); let working = -1, apart = 0;
@@ -53,7 +57,7 @@ canvas.addEventListener('pointermove', e => {
 const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); apart = 0; if (e.pointerId === working) { working = -1; spot = null; } };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { e.preventDefault(); world.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
-function touch(p: Spot, down: boolean) { const how = sim.task?.touch; if (how === 'tap' || how === 'press' && down) sim.tap(p); else if (how === 'hold') spot = p; }
+function touch(p: Spot, down: boolean) { const how = sim.task?.touch; if (how === 'tap' || how === 'press' && down) attempt(() => sim.tap(p)); else if (how === 'hold') spot = p; }
 const KEYS: Record<string, Held> = { ' ': 'hold', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
 /** A key on a hands-on job. Down holds unless the job steers up and down. With nothing to hold, Space and the right arrow tap. */
 function work(name: string, repeat: boolean) {
@@ -73,7 +77,7 @@ addEventListener('keydown', e => {
   // Space on Paperwork or Sound presses that, whatever job is in hand.
   const working = sim.mode === 'task' && !hud.reading && !(key === ' ' && document.activeElement?.matches('.tool:focus-visible'));
   if (key === ' ' && !e.repeat) spaceAtWork = working;
-  if (working && KEYS[key]) { e.preventDefault(); work(key, e.repeat); return; }
+  if (working && KEYS[key]) { e.preventDefault(); attempt(() => work(key, e.repeat)); return; }
   if (!e.repeat) hud.press(key);
 });
 addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } const k = KEYS[named(e)]; if (k) held[k] = false; if (k === 'down' && lent) lent = held.hold = false; if (k === 'hold' && instead) { held[instead] = false; instead = null; } });
@@ -113,18 +117,23 @@ function tick(dt: number, hands?: Input, still = hud.reading) {
   if (!hud.reading || stale) { world.draw(sim, dt, hud.layout(w, h)); stale = false; }
 }
 /** Drop the sharpness, then the shadows, on a phone that can't keep up. Anything that makes no difference goes back the way it was:
- *  something else sets the pace then, such as a battery saver. Each job is judged afresh, but what an earlier one showed was worth dropping stays dropped.
+ *  something else sets the pace then. Each job is judged afresh, but what an earlier one showed was worth dropping stays dropped.
  *  It decides after 90 frames, or 2.5 seconds if they're slow, and leaves out the longest, which may be something loading. Over a second is a hidden tab. A job's
- *  first five frames don't count, here and in load(): the place has only just been built. */
-let frames = -5, spent = 0, worst = 0, before = 0, step: 'sharp' | 'shade' | 'done' = 'sharp';
+ *  first five frames don't count, here and in load(): the place has only just been built.
+ *  A battery saver holds the screen to 30 frames a second or so, and those come evenly. If they do, and less sharpness is no help, the shadows are left alone.
+ *  stuckAt is a pace that nothing helped. It isn't tried again, on this job or the next, unless the game runs clearly slower than that. */
+let frames = -5, spent = 0, worst = 0, before = 0, step: 'sharp' | 'shade' | 'done' = 'sharp', stuckAt = 0; const times: number[] = [];
 function pace(ms: number) {
-  if (step === 'done' || ms > 1000 || hud.reading || away || ++frames < 1) return; spent += ms; worst = Math.max(worst, ms); if (frames < 90 && (spent < 2500 || frames < 8)) return;
+  if (step === 'done' || ms > 1000 || hud.reading || away || ++frames < 1) return; if (frames === 1) times.length = 0; times.push(ms); spent += ms; worst = Math.max(worst, ms); if (frames < 90 && (spent < 2500 || frames < 8)) return;
   const mean = (spent - worst) / (frames - 1), helped = !before || mean < before * .92; frames = spent = worst = 0;
-  if (step === 'shade' && before) { if (!helped) world.shadows(true); step = 'done'; return; }
-  if (!helped) { world.scale = Math.min(best, world.scale / .82); fit(); step = 'shade'; }
-  if (mean < 24) { before = 0; return; }
+  if (step === 'shade' && before) { if (!helped) { world.shadows(true); stuckAt = mean; } step = 'done'; return; }
+  if (!helped) {
+    world.scale = Math.min(best, world.scale / .82); fit(); const usual = times.sort((a, b) => a - b)[times.length >> 1], even = times.filter(t => Math.abs(t - usual) < usual * .1).length > times.length * .8;
+    if (even && mean < 45 && world.scale > best - .01) { stuckAt = mean; before = 0; return; } step = 'shade';
+  }
+  if (mean < 24) stuckAt = 0; if (mean < Math.max(24, stuckAt * 1.15)) { before = 0; return; }
   before = mean;
-  if (step === 'sharp' && world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); fit(); } else if (world.shade) { step = 'shade'; world.shadows(false); } else step = 'done';
+  if (step === 'sharp' && world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); fit(); } else if (world.shade) { step = 'shade'; world.shadows(false); } else { step = 'done'; stuckAt = mean; }
 }
 let failed = 0;                                    // Frames in a row that went wrong.
 function frame(now: number) {

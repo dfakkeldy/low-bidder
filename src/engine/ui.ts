@@ -191,7 +191,7 @@ export class Hud {
   private price({ cost, days, time }: Option) { const wait = [days ? W.days(days) : '', time ?? ''].filter(Boolean).join(', '); return `<em>${cost ? W.money(cost) : wait ? '' : W.HUD.free}${wait || cost ? `<small>${wait || W.HUD.notime}</small>` : ''}</em>`; }
   private choice() {
     const s = this.s, c = this.words.choice(s, s.choice!), help = s.level === 'apprentice' && c.warn;
-    const n = el(`<section class="sheet"><div class="in"><h2>${c.title}</h2><p>${c.text}</p>${help ? `<div class="warn"><b>${W.WHO.foreman}</b>${c.warn}</div>` : ''}<div class="opts">${s.options.map(o => `<button class="opt" data-o="${o.id}"><b>${c.options[o.id][0]}</b><span>${c.options[o.id][1]}</span>${this.price({ ...o, time: o.time ?? c.times?.[o.id] })}</button>`).join('')}</div>${this.rule(c.spec)}<p class="quiet">${W.DESK.daily(s.book.daily, s.slip ? s.book.late : 0)}</p></div></section>`);
+    const n = el(`<section class="sheet"><div class="in"><h2>${c.title}</h2><p>${c.text}</p>${help ? `<div class="warn"><b>${W.WHO.foreman}</b>${c.warn}</div>` : ''}<div class="opts">${s.options.map(o => `<button class="opt" data-o="${o.id}"><b>${c.options[o.id][0]}</b><span>${c.options[o.id][1]}</span>${this.price({ ...o, time: o.time ?? c.times?.[o.id] })}</button>`).join('')}</div>${this.rule(c.spec)}<p class="quiet">${W.DESK.daily(s.book.daily, s.slip || s.options.some(o => s.lateBy(o)) ? s.book.late : 0)}</p></div></section>`);
     n.querySelectorAll<HTMLElement>('[data-o]').forEach(b => b.onclick = () => this.acts.choose(b.dataset.o!));
     this.put(n, `${c.title}. ${c.text}${help ? ' ' + c.warn : ''}`);
   }

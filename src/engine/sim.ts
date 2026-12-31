@@ -302,7 +302,11 @@ export abstract class Sim<Site extends { snow: number } = any> {
   }
   protected endTask() { const k = this.last = this.task!; this.finished(k); this.next(); }
 
+  /** The step the player should be on isn't there. An error in the job's own rules stopped next() halfway, or the running order ran out without finish(). */
+  get #lost() { return this.mode === 'choice' && !this.choice || this.mode === 'task' && !this.task || this.mode === 'beat' && !this.beat || this.mode === 'card' && !this.card; }
   step(dt: number, input: Input = STILL) {
+    // Going on to the next step would leave this one half done, with nobody told what was missed. Failing every frame brings up the page that says so.
+    if (this.#lost) throw new Error('the running order stopped: an error in a do, a make(), a skips() or a stormy(), or no finish() at the end of order()');
     dt = Math.min(dt, .05); this.t += dt; this.clock += dt;
     if (this.mode === 'letting') { const n = Math.floor((this.t - dt) / .9), m = Math.floor(this.t / .9); if (m > n && m <= this.bids.length) this.say(m === this.bids.length ? this.won ? 'win' : 'lose' : 'open'); }
     if (this.mode === 'beat' && this.beat) {
@@ -325,18 +329,20 @@ export abstract class Sim<Site extends { snow: number } = any> {
    *  the player is hiding. */
   get toGo() {
     if (this.certificate) return 0;
-    const { cost, days } = this.#ahead;
+    const { cost, days } = this.#ahead();
     return cost + days * this.book.daily + this.#past(days) * this.book.late;
   }
   /** Days past the contract date the job is heading for, done right from here. */
-  get slip() { return this.certificate ? 0 : this.#past(this.#ahead.days); }
+  get slip() { return this.lateBy(); }
+  /** The same, if this is what the player picks now. */
+  lateBy(pick?: Cost) { return this.certificate ? 0 : this.#past(this.#ahead(pick).days); }
   // These two are hidden for good, so that a job can use the names for itself.
   #past(days: number) { return Math.max(0, Math.floor(this.day + days) - this.due); }
-  get #ahead(): Cost {
+  #ahead(pick?: Cost): Cost {
     let cost = 0, days = 0; const add = (j: Cost) => { cost += j.cost; days += j.days; };
     if (this.storm && this.queue.some(i => this.breather(i))) add(this.book.plan.storm);
     const item = (i: Item<Site>) => { if (i.type === 'beat') add(i); if (i.type === 'choice' && i.id !== 'certificate') add(this.right(i.id, i === this.now, this.day + days)); if (i.type === 'do') for (const k of i.plan ?? []) add(this.planned(k)); };
-    if (this.now?.type === 'choice') item(this.now);
+    if (pick) add(pick); else if (this.now?.type === 'choice') item(this.now);
     this.queue.forEach(item);
     return { cost, days };
   }

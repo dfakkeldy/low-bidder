@@ -39,4 +39,14 @@ test('snow lies on a working site if the job says so, and not if it does not', (
 test('a job says how late it is heading, once every day costs more', () => {
   const s = to(start(), 'choice'); assert.equal(s.slip, 0); const before = s.onCourse; s.day = s.due + 3; assert.ok(s.slip >= 3); const was = s.toGo; s.day += 1; assert.equal(s.toGo - was, 500, 'one more late day'); assert.ok(s.onCourse < before);
 });
+test('an answer that would make the job late says so before it is picked', () => {
+  const s = to(start(), 'choice'); s.day = s.due - 3; assert.equal(s.slip, 0, 'three nights to go, and three days'); const [wait, go] = s.options; assert.equal(s.lateBy(wait), 0); assert.equal(s.lateBy(go), 0); assert.equal(s.lateBy({ ...wait, days: 3 }), 2);
+  // The engine's own question at the end is the one that can take weeks. Nothing in the running order says so.
+  const c = start(); c.defects = [{ id: 'crack', day: 200, size: 1, saved: 0, state: 'hidden' }]; Object.defineProperty(c, 'book', { value: { ...c.book, faults: { crack: { now: 1000, days: 14, later: 0, shows: 10, mark: 5 } } } }); for (let i = 0; i < 9000 && c.choice !== 'certificate'; i++) { if (c.choice) c.choose('go'); else if (/beat|card/.test(c.mode)) c.go(); c.step(1 / 30); }
+  const [tell, sign] = c.options; assert.equal(tell.days, 14); assert.equal(c.slip, 0); assert.equal(c.lateBy(tell), Math.floor(c.day) + 14 - c.due); assert.equal(c.lateBy(sign), 0);
+});
+test('an error in the rules is never passed over in silence: every step after it fails too', () => {
+  const s = to(start(), 'choice'); s.queue.unshift({ type: 'do', run() { throw new Error('made to fail'); } }); assert.throws(() => s.choose('go'), /made to fail/); for (let i = 0; i < 40; i++) assert.throws(() => s.step(1 / 30), /running order stopped/);
+  const b = to(start(), 'choice'); b.queue = []; b.choose('go'); assert.throws(() => b.step(1 / 30), /finish/);
+});
 console.log(`${n} checks passed`);
