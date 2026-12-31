@@ -117,6 +117,10 @@ table.acct { width: 100%; border-collapse: collapse; margin-top: 8px; font-varia
   .sheet.board { width: calc(100% - 80px - var(--sl) - var(--sr)); } #bar:has(~ #title) { right: calc(14px + var(--sr)); } #bar:has(~ .board) { right: auto; } #bar:has(~ .board) > div { display: none; } }
 /* The folder hangs from the top, so its tabs stay where they are from page to page. A page with no tabs only does on an upright phone. */
 .folder:has(nav) { place-items: start center; } @media (max-aspect-ratio: 1/1) { .folder { place-items: start center; } } @media (min-width: 761px) and (min-height: 521px) and (min-aspect-ratio: 1/1) { .folder:has(nav) { padding-top: 48px; } }
+/* Four answers or more need more of a phone than two. */
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) { .sheet:has(.opt:nth-child(4)) { max-height: 74%; } }
+/* A phone with its browser's bars showing. A question takes more of the page, and sits closer, so the last answer isn't out of sight. */
+@media (max-aspect-ratio: 1/1) and (max-height: 780px) { .sheet:has(.opts) { max-height: 80%; } .sheet:has(.opt:nth-child(4)) { max-height: 86%; } .sheet:has(.opts) .in { padding: 10px 14px calc(10px + var(--sb)); } .sheet:has(.opts) h2 { font-size: 21px; } .sheet:has(.opts) p { margin-top: 6px; } .sheet:has(.opts) .warn { margin-top: 8px; padding: 7px 11px; } .opts { gap: 6px; margin-top: 9px; } .opt { padding: 7px 12px; } }
 /* The narrowest phones. The two arrows and the button between them stay side by side. */
 @media (max-width: 340px) { .task .keys .side { flex-basis: 68px; } .task .keys .btn { padding-inline: 8px; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) and (max-width: 760px) { .deal .sum b { font-size: 21px; } .deal .btn { font-size: 16px; padding-inline: 10px; } } @media (max-height: 520px) and (min-aspect-ratio: 1/1) and (max-width: 630px) { .deal { grid-template-columns: 1fr; } .deal .sum { flex-direction: row; align-items: baseline; } .deal .btn { width: 100%; } .desk .in { scroll-padding-bottom: 156px; } }

@@ -217,4 +217,13 @@ await check('the camera turns the short way, and with less motion it cuts', { qu
 await check('a browser that cannot read the game is told so', { quiet: () => true }, async page => {
   const html = readFileSync(new URL(GAME), 'utf8').replace('<script type="module">', '<script type="module">this is not a script;'); await page.setContent(html); await wait(300); assert.match(await page.textContent('#wait'), /can’t run the game/);
 });
+for (const { job: { id }, how } of ALL) await check(`${id}: every answer to every question shows on a phone with its browser's bars up`, { width: 390, height: 664, touch: true, edge: true, query: 'mute&seed=7&manual' }, async page => {
+  const cut = []; let asked = 0; await page.evaluate(([id, bid]) => { if (job.id !== id) job.load(id); const s = job.sim; s.begin('apprentice', 7); s.submit(bid); for (const b of s.bids) if (b.who) b.amount += 400_000; }, [id, how.bid]);
+  for (;;) {
+    const r = await page.evaluate(async hand => { const s = job.sim, H = (0, eval)('(' + hand + ')'); for (let i = 0; i < 60_000 && !/choice|end|lost/.test(s.mode); i++) { if (s.mode !== 'task') s.go(); s.step(1 / 30, s.task ? H(s, 1) : { side: 0, hold: false, at: null }); }
+      if (s.mode !== 'choice') return null; job.tick(1 / 30); await new Promise(requestAnimationFrame); return { s: plain(s), past: Math.max(...[...document.querySelectorAll('.opt')].map(o => o.getBoundingClientRect().bottom - innerHeight)) }; }, how.hand.toString());
+    if (!r) break; asked++; if (r.past > 1) cut.push(`${r.s.choice} by ${Math.round(r.past)}`); const a = how.careful[r.s.choice]; await page.evaluate(id => job.sim.choose(id), typeof a === 'function' ? a(r.s) : a);
+  }
+  assert.ok(asked > 3, `only ${asked} questions`); assert.deepEqual(cut, []);
+});
 console.log(`${n} checks passed. ${BOARD.title} and all.`);
