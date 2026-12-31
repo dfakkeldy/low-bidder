@@ -37,7 +37,7 @@ const results = await Promise.all(kinds.map(async kind => {
   try {
     await wait(700); await press('#title .btn'); await wait(300); const notice = await page.textContent(card); sure(notice.includes(BOARD.fresh) && !notice.includes(trap), 'the board says too much about a job nobody has played: ' + notice);
     await press(card, no); await wait(300); await press('[data-l=foreman]', '2'); await wait(400);
-    await press('[data-papers]'); await wait(200); await press(`[data-tab=${how.look.tab}]`); await wait(200); if (!how.look.find.test(await page.textContent('.folder'))) throw new Error('what a sharp reader looks for is not on the ' + how.look.tab + ' page'); if (kind === 'keys') await page.keyboard.press('Escape'); else await press('.shut');
+    await press('[data-papers]'); await wait(200); await press(`[data-tab=${how.look.tab}]`); await wait(200); if (!how.look.find.test(await page.textContent('.folder'))) throw new Error('what a sharp reader looks for is not on the ' + how.look.tab + ' page'); if (kind === 'keys') await page.keyboard.press('Escape'); else await press('.folder .shut');
     for (const [row, v] of Object.entries(how.bid)) if (row !== 'margin' && row !== 'spare') await press(`[data-seg=${row}] [data-v="${v}"]`); await press('[data-send]');
     let was = '', since = 0, peeked = false, tapped = false;
     while (Date.now() - started < LIMIT) {
@@ -57,7 +57,7 @@ const results = await Promise.all(kinds.map(async kind => {
         const spill = await page.evaluate(() => { const d = document.querySelector('.doing'), b = d?.querySelector('button')?.getBoundingClientRect(), a = d?.getBoundingClientRect(); return a && (a.left < 0 || a.right > innerWidth || b.right > a.right || d.scrollWidth > d.clientWidth + 1) ? d.textContent : ''; }); if (spill) throw new Error('a caption runs off the screen: ' + spill);
         if (!peeked && kind !== 'keys' && s.t > .3) {       // The paperwork has to open while the days are running.
           const p = await middle('[data-tool=papers]'); if (phone) { await finger('touchStart', [p]); await wait(90); await finger('touchEnd', []); } else { await page.mouse.move(...p); await page.mouse.down(); await wait(90); await page.mouse.up(); }
-          await wait(150); if (!await page.locator('.folder').count()) throw new Error('the paperwork would not open while the days were running'); await press('.shut'); peeked = true;
+          await wait(150); if (!await page.locator('.folder').count()) throw new Error('the paperwork would not open while the days were running'); await press('.folder .shut'); peeked = true;
         }
         if (s.t > .4 && await page.locator('.doing button').count()) await press('.doing button').catch(() => {}); }
       else if (s.mode === 'choice' && s.t > .35) { const a = how.careful[s.choice], id = typeof a === 'function' ? a(s) : a; await press(`[data-o=${id}]`, String(s.options.findIndex(o => o.id === id) + 1)); }

@@ -92,7 +92,7 @@ export class Hud {
   private top(title: string, back: string) { return `<div class="top"><div>${title}</div><button class="shut" data-back aria-label="${back}">${W.BOARD.back}</button></div>`; }
   private title() {
     const t = el(`<div id="title"><h1>${W.TITLE.replace(' ', '<br>')}</h1><p class="tag">${W.TAG}</p><button class="btn">${W.START.play}</button><button class="btn second">${W.START.about}</button><small>${this.words.place}. ${W.SIMPLE}</small></div>`);
-    const [play, about] = t.querySelectorAll('button'); play.onclick = () => this.to('board'); about.onclick = () => this.about();
+    const [play, about] = t.querySelectorAll('button'); play.onclick = () => this.to('board'); about.onclick = () => this.about(true);
     this.put(t); this.stage.prepend(el('<div class="shade"></div>'));
   }
   private board() {
@@ -117,11 +117,14 @@ export class Hud {
     this.put(n, `${this.words.name}. ${W.START.pick}`);
   }
 
+  /** Put this game away and go back to the board. */
+  private leave(at: Hud['at'] = 'board') { this.acts.home(); this.to(at); }
+
   // ---------------------------------------------------------------- the desk and the letting
   private desk() {
     const k = this.s.book, D = W.DESK, R = this.words.desk, b = this.bid;
     const seg = (name: string, items: (readonly [string | number, string, string?])[], two = false) => `<div class="seg ${two ? 'two' : ''}" data-seg="${name}">${items.map(([v, t, n]) => `<button data-v="${v}">${t}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</div>`;
-    const n = el(`<section class="sheet desk"><div class="in"><h2>${D.title}</h2><p class="quiet">${D.sub}</p>
+    const n = el(`<section class="sheet desk"><div class="in">${this.top(`<h2>${D.title}</h2><p class="quiet">${D.sub}</p>`, W.BOARD.toBoard)}
       <button class="btn second" data-papers data-first>${D.papers}</button>
       <div class="row"><header><h3>${D.work}</h3><span class="num">${W.money(k.work)}</span></header><p class="quiet">${R.work}</p></div>
       ${k.rows.map(r => `<div class="row"><header><h3>${R.rows[r.id].title}</h3><span class="num" data-n="${r.id}"></span></header>${seg(r.id, r.options.map(o => [o.v, ...R.rows[r.id].options[o.v]] as const), R.rows[r.id].two)}</div>`).join('\n      ')}
@@ -136,7 +139,7 @@ export class Hud {
       n.querySelectorAll<HTMLElement>('[data-seg]').forEach(g => g.querySelectorAll<HTMLElement>('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === String(b[g.dataset.seg!]))))); };
     n.querySelectorAll<HTMLElement>('[data-seg] button').forEach(x => x.onclick = () => { const id = x.parentElement!.dataset.seg!; b[id] = id === 'spare' ? +x.dataset.v! : k.rows.find(r => r.id === id)!.options.find(o => String(o.v) === x.dataset.v)!.v; show(); });
     n.querySelector<HTMLInputElement>('#margin')!.oninput = e => { b.margin = +(e.target as HTMLInputElement).value; show(); };
-    n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers();
+    n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers(); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.leave();
     show(); this.put(n, `${D.title}. ${D.sub}`);
   }
   private letting() {
@@ -146,7 +149,7 @@ export class Hud {
       const upto = Math.min(s.bids.length, Math.floor(s.t / .9)); if (upto === shown) return; shown = upto;
       const low = Math.min(...s.bids.slice(0, upto).map(b => b.amount));
       rows.forEach((r, i) => { const b = s.bids[i]; if (i < upto) { r.className = (b.who ? '' : 'you ') + (b.amount === low ? 'low' : ''); r.innerHTML = `<span>${b.who ? L.other(b.who) : L.you}</span><span>${W.money(b.amount)}</span>`; } });
-      if (upto === s.bids.length) { const o = n.querySelector('[data-out]')!, won = s.won; o.innerHTML = `<p><b>${won ? L.won(W.money(s.table)) : L.lost(W.money(s.price - s.lowRival))}</b> ${won ? L.wonNote : this.words.lost}</p>${this.rule('award')}<button class="btn">${won ? L.sign : L.again}</button>`; const b = o.querySelector<HTMLElement>('.btn')!; b.onclick = () => { this.acts.go(); if (!won) this.acts.go(); }; b.focus({ preventScroll: true }); this.say.textContent = o.querySelector('p')!.textContent!; }
+      if (upto === s.bids.length) { const o = n.querySelector('[data-out]')!, won = s.won; o.innerHTML = `<p><b>${won ? L.won(W.money(s.table)) : L.lost(W.money(s.price - s.lowRival))}</b> ${won ? L.wonNote : this.words.lost}</p>${this.rule('award')}<button class="btn">${won ? L.sign : L.again}</button>${won ? '' : `<button class="btn second" data-back>${W.BOARD.toBoard}</button>`}`; o.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => this.leave()); const b = o.querySelector<HTMLElement>('.btn')!; b.onclick = () => { this.acts.go(); if (!won) this.acts.go(); }; b.focus({ preventScroll: true }); this.say.textContent = o.querySelector('p')!.textContent!; }
     };
   }
 
@@ -204,7 +207,7 @@ export class Hud {
       <button class="btn" data-again>${S.again}</button><button class="btn second" data-board>${W.BOARD.title}</button><button class="btn second" data-real>${S.real}</button>
       <h3 class="sec">${S.diary}</h3><ol class="diary">${diary.map(e => `<li class="${e.kind}"><time>${W.shortDate(e.day)}${e.day > s.certificate + 365 && s.certificate ? `<br>${W.afterYears(e.day, s.certificate)}` : ''}</time><p>${e.line}</p><em>${e.cost ? W.money(e.cost) : ''}</em>${back(e.what)}</li>`).join('')}</ol>
       <h3 class="sec">${S.account}</h3><table class="acct">${rows.filter(([, v]) => Math.round(v)).map(([t, v]) => `<tr><td>${t}</td><td>${W.money(v)}</td></tr>`).join('')}<tr><td>${r.profit < 0 ? S.loss : S.profit}</td><td>${W.money(Math.abs(r.profit))}</td></tr></table></div></section>`);
-    for (const [k, at] of [['again', 'levels'], ['board', 'board']] as const) n.querySelector<HTMLElement>(`[data-${k}]`)!.onclick = () => { this.acts.home(); this.to(at); }; n.querySelector<HTMLElement>('[data-real]')!.onclick = () => this.about();
+    for (const [k, at] of [['again', 'levels'], ['board', 'board']] as const) n.querySelector<HTMLElement>(`[data-${k}]`)!.onclick = () => this.leave(at); n.querySelector<HTMLElement>('[data-real]')!.onclick = () => this.about();
     this.put(n, `${E.title}. ${E.text}`);
   }
 
@@ -224,8 +227,12 @@ export class Hud {
     f.querySelectorAll<HTMLElement>('[data-tab]').forEach(b => b.onclick = () => { const was = this.back; this.papers(b.dataset.tab); this.back = was; this.folder?.querySelector<HTMLElement>('[aria-selected=true]')?.focus(); });
     f.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
-  about() {
-    this.open(`<div class="page"><div class="top"><div><h2>${W.SCORE.real}</h2></div><button class="shut">${W.HUD.close}</button></div><ul class="story">${this.facts.story.map(l => `<li>${l.text}<a href="${l.url}" target="_blank" rel="noopener">${l.from}</a></li>`).join('')}</ul><h3 class="sec" style="font:800 21px/1.2 Head;margin-top:24px">${W.SCORE.madeup}</h3><ul class="made">${this.facts.madeUp.map(t => `<li>${t}</li>`).join('')}</ul><p class="quiet" style="margin-top:16px">${this.facts.credit}</p></div>`, W.SCORE.real);
+  /** What's real and what's made up: the job just finished or, from the title, every job, with the ones not built yet kept shut because they give the job away. */
+  about(all = false) {
+    const { job, jobs, results } = this.now, S = W.SCORE, made = `<h3 class="sec invented">${S.madeup}</h3>`;
+    const body = (j: Job) => { const F = j.facts; return `<ul class="story">${F.story.map(l => `<li>${l.text}<a href="${l.url}" target="_blank" rel="noopener">${l.from}</a></li>`).join('')}</ul>${made}<ul class="made">${F.madeUp.map(t => `<li>${t}</li>`).join('')}</ul><p class="quiet" style="margin-top:16px">${F.credit}</p>`; };
+    const inner = all ? `<p style="margin:9px 0 14px">${W.START.real}</p>${jobs.map(j => `<details class="real" data-real="${j.id}"><summary><b>${j.words.name}</b>${results.top(j.id) ? '' : `<small>${W.START.spoiler}</small>`}</summary>${body(j)}</details>`).join('')}` : body(job);
+    this.open(`<div class="page"><div class="top"><div><h2>${all ? W.START.about : S.real}</h2></div><button class="shut">${W.HUD.close}</button></div>${inner}</div>`, all ? W.START.about : S.real);
   }
   /** Number keys pick a job or an option, or press a button. Enter carries on. Escape shuts the folder, or goes back a page before the bidding starts. */
   press(key: string) {

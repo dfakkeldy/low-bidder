@@ -15,7 +15,8 @@ const results = new Results(() => localStorage), now = { get job() { return job;
 sound.muted = store.get('muted') === '1' || query.has('mute');
 
 document.getElementById('wait')?.remove();
-function broken(e: unknown): never { stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>'; throw e; }
+let dead = false;
+function broken(e: unknown): never { dead = true; stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>'; throw e; }
 let world: World;
 sound.own = job.sounds ?? {};
 try { world = new World(canvas); world.load(job, sim); } catch (e) { broken(e); }
@@ -76,6 +77,7 @@ let w = 0, h = 0, last = 0, stale = true; const best = Math.min(devicePixelRatio
 const fit = () => { w = innerWidth; h = innerHeight; world.resize(w, h); stale = true; }; addEventListener('resize', fit); fit();
 let mode = sim.mode, task = sim.task;
 function tick(dt: number, i = input()) {
+  if (dead) return;
   if (!hud.reading) sim.step(dt, i);
   if (sim.mode !== mode || sim.task !== task) { mode = sim.mode; task = sim.task; letGo(); if (mode === 'end') results.keep(job.id, sim); }
   for (const e of sim.events.splice(0)) { sound.event(e.name, e.data); world.event(e.name, sim); if (e.name === 'crack' && !world.calm) navigator.vibrate?.(200); }
