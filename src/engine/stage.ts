@@ -27,6 +27,8 @@ export interface Stage {
 export interface Place<S extends Sim = Sim> {
   /** The ground, or the water over it. The camera stays above. */
   ground(x: number, z: number): number;
+  /** The camera never goes lower than this. Leave it out for .9 metres over high water. A big tide needs it well down. */
+  readonly lowest?: number;
   /** Where to look from now. The camera glides when the name changes or the shot moves, and a new name undoes the player's own turning. */
   pick(s: S, tall: boolean, calm: boolean): [name: string, shot: Shot];
   draw(s: S, f: Frame): void;
@@ -57,18 +59,18 @@ export class World {
 
   /** Clear the last job away and build this one's picture. */
   load(job: Job<any>, _s: Sim) {
-    this.clear(); const scene = this.scene = new T.Scene(); weather.snow.value = weather.storm.value = 0; hush();
+    this.clear(); const scene = this.scene = new T.Scene(); weather.snow.value = weather.storm.value = weather.level.value = 0; weather.slice.value.set(0, 0, 0, 1); hush();
     this.place = job.place({ scene, shake: n => { this.jolt = Math.max(this.jolt, n); }, burst: (...a) => this.burst(...a) });
     const N = 90; this.spray = { mesh: many(scene, pebble, N, new T.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }), false), v: [], p: [], life: Array(N).fill(0) }; for (let i = 0; i < N; i++) { this.spray.v.push(new T.Vector3()); this.spray.p.push(new T.Vector3()); }
     this.view = shot(0, 3, 0, 24, 12, 70, 20); this.turn = { yaw: 0, pitch: 0, zoom: 1 }; this.key = ''; this.jolt = 0;
-    if (!this.shade) this.shadows(false); this.warm();
+    this.renderer.localClippingEnabled = !!scene.userData.sliced; if (!this.shade) this.shadows(false); this.warm();
   }
   private clear() {
     if (!this.place) return; this.place.leave?.(); this.place = null;
     const done = new Set<{ dispose(): void }>(), drop = (x: { dispose(): void }) => { if (!done.has(x)) { done.add(x); x.dispose(); } };
     this.scene.traverse(o => {
       if (o instanceof T.InstancedMesh || o instanceof T.Light) drop(o);
-      const { geometry, material } = o as T.Mesh; if (geometry) drop(geometry);
+      const { geometry, material, customDepthMaterial } = o as T.Mesh; if (geometry) drop(geometry); if (customDepthMaterial) drop(customDepthMaterial);
       for (const m of material ? [material].flat() : []) { for (const v of Object.values(m)) if (v instanceof T.Texture) drop(v); drop(m); }
     });
     this.renderer.renderLists.dispose();
@@ -90,7 +92,7 @@ export class World {
   draw(s: Sim, dt: number, box: Layout) {
     const place = this.place; if (!place) return;
     this.box = box; const time = s.clock, r = this.renderer, tall = box.h > box.w, slide = (rate: number) => 1 - Math.exp(-rate * dt);
-    place.draw(s, { time, dt, calm: this.calm, tall, slide });
+    weather.calm.value = this.calm ? 1 : 0; place.draw(s, { time, dt, calm: this.calm, tall, slide });
 
     // ---------------------------------------------------------------- spray
     const sp = this.spray; for (let i = 0; i < sp.life.length; i++) { const on = sp.life[i] > 0; if (on) { sp.life[i] -= dt; sp.v[i].y -= 9.8 * dt; sp.p[i].addScaledVector(sp.v[i], dt); } sp.mesh.put(i, sp.p[i].toArray() as XYZ, on ? .16 * clamp(sp.life[i], 0, 1) : .0001); } sp.mesh.done(); sp.mesh.mesh.visible = sp.life.some(l => l > 0);
@@ -102,7 +104,7 @@ export class World {
     const clearW = Math.max(120, box.w - box.left - box.right), clearH = Math.max(120, box.h - box.top - box.bottom), tan = Math.tan(this.cam.fov * D / 2);
     const dist = Math.max(V.h * box.h / clearH, V.w * box.h / clearW) / (2 * tan) * this.turn.zoom, yaw = (V.yaw + this.turn.yaw) * D, pitch = clamp(V.pitch + this.turn.pitch, 1.5, 80) * D;
     this.jolt *= Math.exp(-3.4 * dt); const j = this.calm ? 0 : this.jolt * .22, at = new T.Vector3(V.x, V.y + j * Math.sin(time * 61), V.z + j * Math.sin(time * 53)), eye = this.cam.position;
-    eye.set(at.x + dist * Math.sin(yaw) * Math.cos(pitch), at.y + dist * Math.sin(pitch), at.z + dist * Math.cos(yaw) * Math.cos(pitch)); eye.y = Math.max(eye.y, place.ground(eye.x, eye.z) + 1.4, .9);
+    eye.set(at.x + dist * Math.sin(yaw) * Math.cos(pitch), at.y + dist * Math.sin(pitch), at.z + dist * Math.cos(yaw) * Math.cos(pitch)); eye.y = Math.max(eye.y, place.ground(eye.x, eye.z) + 1.4, place.lowest ?? .9);
     this.cam.lookAt(at); this.cam.aspect = box.w / box.h; this.cam.setViewOffset(box.w, box.h, (box.right - box.left) / 2, (box.bottom - box.top) / 2, box.w, box.h); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
     place.sky(time, s.day || 200, eye.clone().lerp(at, .45), this.scale * box.h / 900);
     r.info.reset(); r.render(this.scene, this.cam); this.draws = r.info.render.calls; this.triangles = r.info.render.triangles;
@@ -110,6 +112,6 @@ export class World {
   /** For a phone that can't keep up. */
   shadows(on: boolean) { this.shade = on; this.scene.traverse(o => { if (o instanceof T.DirectionalLight) o.castShadow = on; }); }
   resize(w: number, h: number) { this.renderer.setPixelRatio(this.scale); this.renderer.setSize(w, h, false); }
-  /** Get every shader ready now, so nothing stutters when it first comes into view. */
-  warm() { const hidden: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } }); this.renderer.compile(this.scene, this.cam); for (const o of hidden) o.visible = false; }
+  /** Get every shader ready now, so nothing stutters when it first comes into view. compile() knows nothing of a slice through the land, so a sliced place is drawn once as well. */
+  warm() { const hidden: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } }); this.renderer.compile(this.scene, this.cam); if (this.scene.userData.sliced) this.renderer.render(this.scene, this.cam); for (const o of hidden) o.visible = false; }
 }

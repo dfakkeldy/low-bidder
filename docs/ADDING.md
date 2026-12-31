@@ -54,7 +54,82 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 - `src/engine/land.ts` draws the country from a `LandMap`: shores, brooks, tide, roads, trees, houses. `rigs.ts` has the machines and people, and `kit.ts` the pieces most sites need.
 - Each fault can be seen where its cause is.
 - Sound: set `hum` each frame in `draw` for engines, wind and water. The names `Sound.event` knows are in `src/engine/sound.ts`. A job's own go in `sounds` in its `index.ts`, made with `tone` and `noise`.
-- Keep a frame under about 250 draws and 250,000 triangles.
+- Keep a frame under about 250 draws and 500,000 triangles.
+
+## Night, seasons and tides
+
+All of these are off until a job asks, and cost nothing when they're off. They were tried together on one site: 480,000 triangles against level 1's 400,000, 76 draws by day and 87 by night, and about a tenth slower at night on a fast Mac. Nobody has tried it on a slow phone yet.
+
+### The hour of the day
+
+Put `hours: true` in the `LandMap`. In `draw`, before `sky`, call `land.hour(h)` with the time from 0 to 24, as a number that changes smoothly. `null` is the plain daylight every map starts with. The sun follows the date and the clock, so a December afternoon is dark by 17:30 and a June one isn't until 22:00. After dark the same light becomes the moon.
+
+- `land.dark` runs from 0 in daylight to 1 after dusk. Give it to anything that lights up. `darkness(day, hour)` in `hours.ts` works it out with no picture.
+- The sun sets about 90 degrees round from where it stands at noon. `sun.turn` moves both, and `sun.moon` moves the moon. Point the camera at a sunset and the job goes dark in front of it, so for work at dusk keep the sun to one side.
+- Say what time it is in the words too. Don't make a player read a colour.
+
+### Things that glow
+
+`Glow` in `glow.ts` collects lights the way `Parts` collects solid things, and takes one draw however many there are:
+
+```ts
+const p = new Parts(), g = new Glow();
+lamppost(p, g, [12, 3.6, -3], 0);                          // yaw 0 reaches over the road towards +z
+const head = tower(p, g, [20, 3.6, 4], Math.PI);           // a work-light tower. It gives back where its lamps are
+festoon(p, g, [0, 6, 0], [12, 6, 0], 14);                  // bulbs on a wire
+g.pane(LAMP.window, [4, 2, 3.02], 1.2, 1).lamp(LAMP.red, [0, 9, 0], 1);
+p.make(scene); this.lamps = g.make(scene);
+this.beams = headlights(this.truck);                       // any vehicle that faces +x
+this.work = worklights(scene, [{ at: head, to: [10, 3.6, 0] }]);
+// in draw():
+this.lamps.level(land.dark); this.beams.level(land.dark); this.work.level(land.dark);
+```
+
+- The pieces are `halo`, `pool` (light lying on flat ground), `pane` (a lit window), `beam`, `streak` (its reflection on the water) and `lamp` (a halo and its streak). They come on a few at a time as the level goes from 0 to 1, and at 0 they aren't drawn. For a light that pulses or fades, use the second number: `level(1, bright)`. `headlights` only fade.
+- With reduced motion on, the stars, the marsh and the city's red beacons hold still by themselves. For a light you pulse yourself, look at `f.calm`.
+- With `hours: true`, the houses in the map light their own windows and the boats their riding lights.
+- **`worklights` are real lights. Two is the limit, three at a pinch**, because each one is worked out for every pixel of everything. Build them with the place. A light added later stops the game while every shader is made again. `power: 3` is about as strong as the sun, and they cast no shadows.
+- A `streak` only shows on water at the tide's level, so not on a brook with its own `top`. A `pool` is flat, so it cuts into sloping ground.
+
+### A city across the water
+
+`this.city = skyline(scene, { from: [-80, -350], to: [190, -330] })` stands about 46 buildings along that line, and `this.city.level(land.dark)` lights it. It's three draws and about 1,000 triangles. Put it 200 to 500 metres off: nearer than that, the windows look like stickers. Keep it out past any land it would have to stand behind, and take `tall` down from 75 for a town.
+
+### A cut through the ground
+
+`cut()` in `cut.ts` draws a slice of earth like a museum model:
+
+```ts
+this.cut = cut(scene, { at: [0, 0, 9], long: 24, back: 4, plinth: true, layers: [
+  { thick: [.5, .4], colour: 0x5a4330 },                                                  // topsoil. Metres at the left end and the right
+  { thick: [2, 1.2], colour: 0x9c7f58, beds: 3, stones: { n: 12, size: [.06, .3] } },     // sand and gravel. n is to 10 square metres
+  { thick: [2.5, 2], colour: 0x8c5a42, stones: { n: 22, size: [.1, 1.3] } },              // till with boulders
+  { thick: [2, 2.6], colour: 0x6c6f78, cracks: 9 } ] });                                  // bedrock
+this.cut.water(x => tide - .1 * x);                                                       // each frame. null is dry
+```
+
+- **On its own:** `land.show(false)` takes the country away and leaves plain sky behind it. Bring it back with `true` when the camera moves on.
+- **In place:** put `sliced: true` in the `LandMap`, and give `cut` a `top` that follows the ground (`x => lie.height(x, z)`) and `turf: null`. Then `land.slice([0, 9])` hides everything in the map on the camera's side of the line, and `land.slice(null)` puts it back. A tree, stone, house or boat that stands across the line goes too, whole, so keep the ones that matter a few metres behind it. Streaks on the water stop there. Other things of your own in front are yours to hide. Make it longer than the picture is wide, with a last layer thick enough to fill the bottom of an upright phone, and set `lowest` and `ground` so the camera can get down there.
+- Where the water stands higher than the surface, it's drawn as open water. `cut.floor(2, x)` is the bottom of the third layer, to found a pile on.
+- The face has some light of its own, so it reads in shade and at night. Browns come out stronger than you'd think: start greyer than the colour you want.
+
+### Maples, birches and marsh grass
+
+- `hardwood: .4` makes four trees in ten maples and birches. `hardwood: { share: .4, birch: .6 }` says how many of those are birches. They leaf out in May, turn in early October, and are bare by mid November. The day is the one the engine already gives `sky`.
+- `marsh: { n: 1500, at: [0, 0], wide: 60, deep: 50 }` grows cordgrass wherever the ground is .7 metres either side of high water. `low`, `high` and `tall` change that. It's green in summer, rust and gold in October, and straw in winter.
+- A maple or a birch is about 450 triangles, three times a spruce, and a tuft of cordgrass is 24. Trees outside the shadow box aren't drawn twice.
+
+### A big tide
+
+Keep 0 at high water, because snow and the shore both go by it. Then:
+
+1. `water: { range: 12 }` in the `LandMap`, for a sea that never falls more than 12 metres.
+2. `...mudflat({ shores, low: 13.5, run: 50, creeks: [{ line, wide: 4, deep: 2 }] })` from `tide.ts` gives the map its `rise` and `tone`: a marsh shelf, a bank, red mud with gullies, and creeks. `low` must be deeper than `range`, or the sea has an edge. If you write your own `rise`, the same goes.
+3. `land.tide(y)` every frame, from 0 down to -12.
+4. Fog starts 90 metres out, and an upright phone has to stand a long way back to fit a wide shot. Keep shots to about 40 metres wide there, or the mud goes grey.
+5. In the place, `ground: (x, z) => land.surface(x, z)` keeps the camera out of the sea and the mud, and `lowest = -20` lets it go down there at all.
+
+Boats sit on the mud when the water leaves them. The mud shines where the water has just been. Anything of your own that floats needs `Math.max(tide, ground)`.
 
 ## Checking it
 
