@@ -179,6 +179,8 @@ export class Hud {
     n.querySelector<HTMLInputElement>('#margin')!.oninput = e => { b.margin = +(e.target as HTMLInputElement).value; show(); };
     n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers(); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.leave();
     show(); this.put(n, `${D.title}. ${D.sub}`); const box = n.querySelector('.in')!, deal = n.querySelector('.deal')!; this.live = () => { deal.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 12); };
+    // Firefox leaves a button half behind the bar when Tab gets to it. A press mustn't move the page, or it would miss.
+    n.addEventListener('focusin', e => { const b = e.target as HTMLElement; if (this.typed && !deal.contains(b)) b.scrollIntoView({ block: 'nearest' }); });
   }
   private letting() {
     const s = this.s, L = W.LETTING, n = el(`<section class="sheet"><div class="in"><h2>${L.title}</h2><ol class="bids">${s.bids.map(() => '<li class="wait">.</li>').join('')}</ol><div data-out></div></div></section>`), rows = [...n.querySelectorAll('li')];
