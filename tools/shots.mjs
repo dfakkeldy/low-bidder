@@ -21,7 +21,7 @@ for (let m = 7, won = false; !won; m -= 1.5) {      // Shave the margin until th
   await page.fill('#margin', String(m)); await click(page, '[data-send]'); await page.evaluate(() => job.advance(6)); won = await page.evaluate(() => job.sim.won); await snap(won ? 'letting' : 'lost-letting'); await click(page, '.sheet .btn'); if (!won) await page.evaluate(() => job.advance(.5));
 }
 const picks = { ...how[who], ...own };
-for (let i = 0; i < 1200; i++) {
+for (let i = 0; i < 5000; i++) {
   const s = await page.evaluate(([hand, hands]) => {
     const { sim: s, words } = job, act = s.task ? (0, eval)('(' + hand + ')')(s, hands) : undefined;
     for (let t = 0; t < (s.task?.tap ? .12 : .5); t += 1/30) job.tick(1/30, act);

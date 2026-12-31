@@ -26,8 +26,8 @@ export interface Paper { id: string; tab: string; title: string }
 export interface Key { act: 'hold' | 'left' | 'right' | 'up' | 'down' | 'tap'; label: string; id?: string; say?: string; side?: boolean; quiet?: boolean }
 /** beside: on a phone held sideways, stand at the side of the picture and not under it. */
 export interface TaskWords { title: string; how: string; keys: Key[]; meter: boolean; beside?: boolean }
-/** bars: what the last few goes did, oldest first, eight at the most and each from 0 to 1. An open one didn't count. line: how high to rule a line across them. */
-export interface TaskLive { text: string; f: number; poor: boolean; bars?: { f: number; open?: boolean }[]; line?: number }
+/** bars: what the last few goes did, oldest first, eight at the most and each from 0 to 1. An open one didn't count. line: how high to rule a line across them. mark: what to write at the end of it, such as "25 mm". */
+export interface TaskLive { text: string; f: number; poor: boolean; bars?: { f: number; open?: boolean }[]; line?: number; mark?: string }
 /** A heading on the last page and two short lines under it. The stars come from the result. */
 export interface Mark { title: string; lines: [string, string] }
 
