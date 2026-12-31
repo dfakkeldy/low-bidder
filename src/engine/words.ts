@@ -35,7 +35,7 @@ export const QUIT = { title: 'Leave this job?', text: 'You’ve signed for it, a
 export const OOPS = { title: 'Something went wrong.', text: 'The game has hit a fault it can’t get past. Your results on the board are safe.', again: 'Start again' };
 
 export const DESK = { title: 'The bid', sub: 'Lowest price wins. Then you have to build it for that.', work: 'The work', spare: 'Spare money', margin: 'Profit',
-  total: 'Your price', send: 'Put the bid in', papers: 'Read the paperwork', spares: (share: number) => share ? Math.round(share * 100) + '%' : 'None', daily: (n: number, late = 0) => `Every day on site costs another ${money(n)}${late ? `, and ${money(late)} for being late` : ''}.` };
+  total: 'Your price', send: 'Put the bid in', papers: 'Read the paperwork', spares: (share: number) => share ? Math.round(share * 100) + '%' : 'None', daily: (n: number, late = 0) => late ? `Each day costs ${money(n)}, plus ${money(late)} once you’re late.` : `Every day on site costs another ${money(n)}.` };
 export const LETTING = { title: 'The bids are opened', you: 'You', other: (n: number) => 'Bidder ' + 'BCDE'[n - 1],
   won: (left: string) => `You’re the low bidder. You left ${left} on the table.`, wonNote: 'That’s how far you were under the next price. Nobody gives it back.',
   lost: (by: string) => `You lost it by ${by}.`, sign: 'Sign the contract', again: 'Bid again' };

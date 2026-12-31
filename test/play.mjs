@@ -34,7 +34,7 @@ const results = await Promise.all(kinds.map(async kind => {
   /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. Not right above the words: a finger is wider than a point, and the browser gives it to the panel. */
   const spotFor = ([u, w]) => page.evaluate(([u, w]) => { let best = null, miss = 9; for (let y = 90; y < innerHeight - 40; y += 14) for (let x = 6; x < innerWidth; x += 12) { if ([0, 14].some(d => document.elementFromPoint(x, y + d)?.id !== 'view')) continue; const p = job.world.point(x, y, job.sim), off = p && Math.max(Math.abs(p.u - u), w === null ? 0 : Math.abs(p.v - w)); if (p && off < miss) { miss = off; best = [x, y]; } } return miss < .08 ? best : null; }, [u, w ?? null]);
   const card = `[data-job=${job}]`, no = String(ALL.findIndex(j => j.job.id === job) + 1), sure = (ok, what) => { if (!ok) throw new Error(what); };
-  let err = '', leaned = false, doubles = 0;
+  let err = '', leaned = false, doubles = 0, chances = 0;
   try {
     await wait(700); await press('#title .btn'); await wait(300); const notice = await page.textContent(card); sure(notice.includes(BOARD.fresh) && !notice.includes(trap), 'the board says too much about a job nobody has played: ' + notice);
     await press(card, no); await wait(300); await press('[data-l=foreman]', '2'); await wait(400);
@@ -59,8 +59,9 @@ const results = await Promise.all(kinds.map(async kind => {
       if (s.k) { const tall = await page.evaluate(() => { const p = document.querySelector(innerHeight < 521 ? '.task:not(.beside, :has(.bars))' : '.task')?.getBoundingClientRect(), i = document.querySelector('#bar .info')?.getBoundingClientRect(); return p && i && (p.top < i.bottom || p.top < innerHeight * .45) ? Math.round(p.top) : 0; }); if (tall) throw new Error(`the buttons for ${s.k.kind} cover the picture, down from ${tall}`); }
       if (Date.now() - since > 60_000) throw new Error('stuck at ' + at);
       if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { const p = await press('.sheet .btn'); await wait(120);
-        // A second tap out of habit. It must never pick something on the page that has just come up.
-        if (kind === 'touch' && await page.evaluate(() => job.sim.mode === 'choice' && !job.hud.awake)) { const n = await page.evaluate(() => job.sim.steps); await finger('touchStart', [p]); await finger('touchEnd', []); await wait(80); if (await page.evaluate(() => job.sim.steps) !== n) throw new Error('a double tap answered ' + await page.evaluate(() => job.sim.diary.at(-1).what)); doubles++; } } }
+        // A second tap out of habit, on an answer that has just come up. It must never pick it. It aims at the right one, so a tap that a busy computer brings too late does no harm.
+        if (kind === 'touch' && await page.evaluate(() => job.sim.mode === 'choice')) { chances++; const q = await page.evaluate(() => { window.ripe = null; addEventListener('pointerdown', () => { ripe = job.hud.awake; }, { once: true, capture: true }); return plain(job.sim); }), a = how.careful[q.choice], b = await middle(`[data-o=${typeof a === 'function' ? a(q) : a}]`);
+          await finger('touchStart', [b]); await finger('touchEnd', []); await wait(80); if (await page.evaluate(() => ripe) === false) { if (await page.evaluate(() => job.sim.steps) !== q.steps) throw new Error('a double tap answered ' + q.choice); doubles++; } } } }
       else if (s.mode === 'beat') {
         const spill = await page.evaluate(() => { const d = document.querySelector('.doing'), b = d?.querySelector('button')?.getBoundingClientRect(), a = d?.getBoundingClientRect(); return a && (a.left < 0 || a.right > innerWidth || b.right > a.right || d.scrollWidth > d.clientWidth + 1) ? d.textContent : ''; }); if (spill) throw new Error('a caption runs off the screen: ' + spill);
         if (!peeked && kind !== 'keys' && s.t > .3) {       // The paperwork has to open while the days are running.
@@ -83,6 +84,7 @@ const results = await Promise.all(kinds.map(async kind => {
       }
       await wait(40);
     }
+    if (chances && !doubles) throw new Error('no second tap came soon enough, so a double tap went untested');
   } catch (e) { err = e.message; }
   await wait(600); await page.screenshot({ path: `test-results/play/${job}-${kind}.png` });
   const end = await page.evaluate(() => { const s = job.sim; return { mode: s.mode, at: s.choice ?? s.card ?? '', ending: s.result?.ending, profit: s.result?.profit, bridge: s.result?.bridge, slips: s.diary.filter(d => d.kind === 'bad' || d.kind === 'caught').map(d => d.what), scale: job.world.scale }; });

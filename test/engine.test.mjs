@@ -17,6 +17,11 @@ test('a pour can be worked one press at a time, in one long layer or a few short
 test('steel that cannot be reached is refused at once, not hung there for ever', () => {
   assert.throws(() => new Lift(1, [-28, 0, 28]), /28/); assert.doesNotThrow(() => new Lift(1, [-28, 0, 28], 7.5, 30)); const k = new Lift(1, [-24, 0, 24]); assert.ok(run(k) < 600 && k.done);
 });
+test('with nobody at the buttons the steel goes in, one piece after another, and a press takes it back', () => {
+  const one = run(new Lift(1, [0])), three = run(new Lift(1, [-12.3, 0, 12.3])); assert.ok(one > 40 && one < 55, one.toFixed(1)); assert.ok(three < one + 25, `one piece takes ${one.toFixed(1)} s and three take ${three.toFixed(1)}`);
+  // A press as the second piece comes out: it's the player's again, and stays theirs for as long as the first one was.
+  const k = new Lift(1, [-12.3, 0, 12.3]); let since = 0; run(k, () => { if (k.n === 1 && k.rest <= 0 && !since) { since = 1; return { side: 1, hold: false, at: null }; } if (since && k.n === 1) since += 1 / 30; return STILL; }); assert.ok(since > 40, `it was taken away again after ${since.toFixed(1)} s`);
+});
 test('bars go in by themselves in the end', () => { const k = new Bars('here', 12); assert.ok(run(k) < 120 && k.done); });
 
 /** Two days' work, the same question three nights running, and a hands-on job. */
@@ -38,5 +43,15 @@ test('snow lies on a working site if the job says so, and not if it does not', (
 });
 test('a job says how late it is heading, once every day costs more', () => {
   const s = to(start(), 'choice'); assert.equal(s.slip, 0); const before = s.onCourse; s.day = s.due + 3; assert.ok(s.slip >= 3); const was = s.toGo; s.day += 1; assert.equal(s.toGo - was, 500, 'one more late day'); assert.ok(s.onCourse < before);
+});
+test('an answer that would make the job late says so before it is picked', () => {
+  const s = to(start(), 'choice'); s.day = s.due - 3; assert.equal(s.slip, 0, 'three nights to go, and three days'); const [wait, go] = s.options; assert.equal(s.lateBy(wait), 0); assert.equal(s.lateBy(go), 0); assert.equal(s.lateBy({ ...wait, days: 3 }), 2);
+  // The engine's own question at the end is the one that can take weeks. Nothing in the running order says so.
+  const c = start(); c.defects = [{ id: 'crack', day: 200, size: 1, saved: 0, state: 'hidden' }]; Object.defineProperty(c, 'book', { value: { ...c.book, faults: { crack: { now: 1000, days: 14, later: 0, shows: 10, mark: 5 } } } }); for (let i = 0; i < 9000 && c.choice !== 'certificate'; i++) { if (c.choice) c.choose('go'); else if (/beat|card/.test(c.mode)) c.go(); c.step(1 / 30); }
+  const [tell, sign] = c.options; assert.equal(tell.days, 14); assert.equal(c.slip, 0); assert.equal(c.lateBy(tell), Math.floor(c.day) + 14 - c.due); assert.equal(c.lateBy(sign), 0);
+});
+test('an error in the rules is never passed over in silence: every step after it fails too', () => {
+  const s = to(start(), 'choice'); s.queue.unshift({ type: 'do', run() { throw new Error('made to fail'); } }); assert.throws(() => s.choose('go'), /made to fail/); for (let i = 0; i < 40; i++) assert.throws(() => s.step(1 / 30), /running order stopped/);
+  const b = to(start(), 'choice'); b.queue = []; b.choose('go'); assert.throws(() => b.step(1 / 30), /finish/);
 });
 console.log(`${n} checks passed`);

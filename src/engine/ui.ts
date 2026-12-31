@@ -36,7 +36,7 @@ export class Hud {
   private bid: Bid = { spare: 0, margin: 0 }; private told = ''; private toldAt = 0; private then: (() => void) | null = null; private note: HTMLElement | null = null;
   /** Which page is up before the bidding starts, when it came up, and the difficulty picked last. */
   private at: 'title' | 'board' | 'drive' | 'levels' = 'title'; private since = 0; private pressed = 0; private lifted = 0; private level: Level = 'apprentice';
-  private stage: HTMLElement; private say = document.getElementById('say')!; private now: Now; private acts: Acts;
+  private stage: HTMLElement; private say = document.getElementById('say')!; private now: Now; readonly acts: Acts;
   muted = false;
   /** The last thing the player touched was a key. */
   typed = false;
@@ -164,8 +164,8 @@ export class Hud {
       <div class="row"><header><h3>${D.work}</h3><span class="num">${W.money(k.work)}</span></header><p class="quiet">${R.work}</p></div>
       ${k.rows.map(r => `<div class="row"><header><h3 id="row-${r.id}">${R.rows[r.id].title}</h3><span class="num" data-n="${r.id}"></span></header>${seg(r.id, r.options.map(o => [o.v, ...R.rows[r.id].options[o.v]] as const), R.rows[r.id].two)}${R.rows[r.id].note ? `<p class="quiet" style="margin-top:7px">${R.rows[r.id].note}</p>` : ''}</div>`).join('\n      ')}
       <div class="row"><header><h3 id="row-spare">${D.spare}</h3><span class="num" data-n="spare"></span></header>${seg('spare', k.spares.map((n, i) => [i, D.spares(n)] as const))}</div>
-      <div class="row"><header><h3><label for="margin">${D.margin}</label></h3><span class="num" data-n="margin"></span></header><input id="margin" type="range" min="0" max="16" step="0.5" value="${b.margin}"></div>
-      <div class="deal"><div class="sum"><span>${D.total}</span><b data-n="total"></b></div><button class="btn" data-send>${D.send}</button></div></div></section>`);
+      <div class="deal"><div class="row"><header><h3><label for="margin">${D.margin}</label></h3><span class="num" data-n="margin"></span></header><input id="margin" type="range" min="0" max="16" step="0.5" value="${b.margin}"></div>
+        <div class="sum"><span>${D.total}</span><b data-n="total"></b></div><button class="btn" data-send>${D.send}</button></div></div></section>`);
     const set = (id: string, v: string) => { n.querySelector(`[data-n=${id}]`)!.textContent = v; };
     const show = () => {
       const base = costOf(k, b), total = priceOf(k, b);
@@ -176,7 +176,7 @@ export class Hud {
     n.querySelectorAll<HTMLElement>('[data-seg] button').forEach(x => x.onclick = () => { const id = x.parentElement!.dataset.seg!; b[id] = id === 'spare' ? +x.dataset.v! : k.rows.find(r => r.id === id)!.options.find(o => String(o.v) === x.dataset.v)!.v; show(); this.say.textContent = `${D.total} ${W.money(priceOf(k, b))}`; });
     n.querySelector<HTMLInputElement>('#margin')!.oninput = e => { b.margin = +(e.target as HTMLInputElement).value; show(); };
     n.querySelector<HTMLElement>('[data-send]')!.onclick = () => this.acts.submit({ ...b }); n.querySelector<HTMLElement>('[data-papers]')!.onclick = () => this.papers(); n.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.leave();
-    show(); this.put(n, `${D.title}. ${D.sub}`);
+    show(); this.put(n, `${D.title}. ${D.sub}`); const box = n.querySelector('.in')!, deal = n.querySelector('.deal')!; this.live = () => { deal.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 12); };
   }
   private letting() {
     const s = this.s, L = W.LETTING, n = el(`<section class="sheet"><div class="in"><h2>${L.title}</h2><ol class="bids">${s.bids.map(() => '<li class="wait">.</li>').join('')}</ol><div data-out></div></div></section>`), rows = [...n.querySelectorAll('li')];
@@ -193,7 +193,7 @@ export class Hud {
   private price({ cost, days, time }: Option) { const wait = [days ? W.days(days) : '', time ?? ''].filter(Boolean).join(', '); return `<em>${cost ? W.money(cost) : wait ? '' : W.HUD.free}${wait || cost ? `<small>${wait || W.HUD.notime}</small>` : ''}</em>`; }
   private choice() {
     const s = this.s, c = this.words.choice(s, s.choice!), help = s.level === 'apprentice' && c.warn;
-    const n = el(`<section class="sheet"><div class="in"><h2>${c.title}</h2><p>${c.text}</p>${help ? `<div class="warn"><b>${W.WHO.foreman}</b>${c.warn}</div>` : ''}<div class="opts">${s.options.map(o => `<button class="opt" data-o="${o.id}"><b>${c.options[o.id][0]}</b><span>${c.options[o.id][1]}</span>${this.price({ ...o, time: o.time ?? c.times?.[o.id] })}</button>`).join('')}</div>${this.rule(c.spec)}<p class="quiet">${W.DESK.daily(s.book.daily, s.slip ? s.book.late : 0)}</p></div></section>`);
+    const n = el(`<section class="sheet"><div class="in"><h2>${c.title}</h2><p>${c.text}</p>${help ? `<div class="warn"><b>${W.WHO.foreman}</b>${c.warn}</div>` : ''}<div class="opts">${s.options.map(o => `<button class="opt" data-o="${o.id}"><b>${c.options[o.id][0]}</b><span>${c.options[o.id][1]}</span>${this.price({ ...o, time: o.time ?? c.times?.[o.id] })}</button>`).join('')}</div>${this.rule(c.spec)}<p class="quiet">${W.DESK.daily(s.book.daily, s.slip || s.options.some(o => s.lateBy(o)) ? s.book.late : 0)}</p></div></section>`);
     n.querySelectorAll<HTMLElement>('[data-o]').forEach(b => b.onclick = () => this.acts.choose(b.dataset.o!));
     this.put(n, `${c.title}. ${c.text}${help ? ' ' + c.warn : ''}`);
   }
