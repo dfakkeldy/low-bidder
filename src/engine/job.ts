@@ -18,7 +18,8 @@ export interface Facts {
 
 /** Who is speaking: foreman, engineer or province. Anybody else is shown as written. A card whose id ends in ! is stamped Rejected, unless it says otherwise. */
 export interface Card { title: string; text: string; who?: string; spec?: string; stamp?: [text: string, bad: boolean] }
-export interface Choice extends Card { warn?: string; options: Record<string, [title: string, note: string]> }
+/** time, on an option: what to say where the button would say no time is lost, such as "Until 16 April" for a shutdown that costs no days on site. */
+export interface Choice extends Card { warn?: string; options: Record<string, [title: string, note: string, time?: string]> }
 export interface Paper { id: string; tab: string; title: string }
 /** A button for a hands-on job. hold, left, right, up and down are held; tap fires once and carries its id. say is what a screen reader says.
  *  On a keyboard: Space holds, the arrows steer, 1 to 9 press the tap buttons in order. With no hold button, Space taps with no id. */
