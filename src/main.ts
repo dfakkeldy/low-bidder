@@ -4,7 +4,7 @@ import { Results } from './engine/results.ts';
 import type { Input, Sim } from './engine/sim.ts';
 import { Sound, hum } from './engine/sound.ts';
 import { World } from './engine/stage.ts';
-import { Hud, type Acts, type Held } from './engine/ui.ts';
+import { Hud, type Held } from './engine/ui.ts';
 import { OOPS } from './engine/words.ts';
 
 const query = new URLSearchParams(location.search), manual = query.has('manual');     // Tests move time themselves.
@@ -23,7 +23,6 @@ function stuck() { dead = true; stage.innerHTML = `<div id="broken"><b>${OOPS.ti
 /** A press that goes wrong is reported and got over, like a bad frame. After three in a row that did nothing else, it's no use asking for a fourth. A drag counts once. */
 let slips = 0, slipped = 0;
 function attempt<T>(press: () => T) { try { const got = press(); slips = 0; return got; } catch (e) { const t = performance.now(); if (t - slipped > 250) { console.error(e); if (++slips > 2) stuck(); } slipped = t; } }
-const safe = <A extends object>(acts: A) => Object.fromEntries(Object.entries(acts).map(([name, act]) => [name, (...a: unknown[]) => attempt(() => act(...a))])) as A;
 let world: World;
 sound.own = job.sounds ?? {};
 try { world = new World(canvas); world.load(job, sim); } catch (e) { broken(e); }
@@ -34,17 +33,17 @@ const held: Record<Held, boolean> = { hold: false, left: false, right: false, up
 const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), up: (held.up ? 1 : 0) - (held.down ? 1 : 0), hold: held.hold, at: spot && spot.u, across: spot && spot.v });
 /** A tap holds its button for a moment. The next press, or the end of the job, ends that first. */
 let nudge = 0, nudged: Held | null = null; const calm = () => { clearTimeout(nudge); if (nudged) held[nudged] = false; nudged = null; };
-const letGo = () => { calm(); for (const k in held) held[k as Held] = false; spot = null; instead = null; };
+const letGo = () => { calm(); for (const k in held) held[k as Held] = false; spot = null; instead = near = null; };
 /** A new game on the same job, or on another one. */
 function fresh() { const tries = sim.tries; sim = job.rules(); sim.tries = tries; if (marked) { marked = false; history.back(); } }
 function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); try { world.load(job, sim); } catch (e) { broken(e); } sound.own = job.sounds ?? {}; stale = true; step = 'sharp'; frames = -5; spent = worst = before = 0; tick(1 / 60, undefined, true); }
 /** Once what's on the page has been painted. Building a place can hold a phone up for a moment. */
 const painted = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
-const hud = new Hud(stage, now, safe<Acts>({
+const hud = new Hud(stage, now, {
   async load(id) { const next = JOBS.find(j => j.id === id); if (next && next !== job) { await painted(); load(next); } },
   begin(l) { sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home: fresh, stay: mark, press(id) { sim.tap(undefined, id); },
-  mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } }));
+  mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
 hud.muted = sound.muted;
 
 const fingers = new Map<number, { x: number; y: number }>(); let working = -1, apart = 0;
@@ -61,6 +60,8 @@ canvas.addEventListener('pointermove', e => {
 const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); apart = 0; if (e.pointerId === working) { working = -1; spot = null; } };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { e.preventDefault(); world.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+// Everything the page asks for goes through attempt() too.
+for (const [name, act] of Object.entries(hud.acts)) Object.assign(hud.acts, { [name]: (...a: unknown[]) => attempt(() => act(...a)) });
 function touch(p: Spot, down: boolean) { const how = sim.task?.touch; if (how === 'tap' || how === 'press' && down) attempt(() => sim.tap(p)); else if (how === 'hold') spot = p; }
 const KEYS: Record<string, Held> = { ' ': 'hold', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
 /** A key on a hands-on job. Down holds unless the job steers up and down. With nothing to hold, Space and the right arrow tap. */
@@ -68,10 +69,10 @@ function work(name: string, repeat: boolean) {
   let key = KEYS[name]; const has = (act: string) => job.words.task(sim, sim.task!).keys.some(k => k.act === act), on = document.activeElement;
   if ((key === 'up' || key === 'down') && !has(key)) { if (name !== 'ArrowDown') return; key = 'hold'; lent = true; }
   // Somebody tabbing between the buttons means the one they are on.
-  if (name === ' ' && on instanceof HTMLElement && on.matches('[data-k]:focus-visible')) { const act = on.dataset.k as Key['act']; if (act !== 'tap') { if (!repeat) pushed = performance.now(); held[instead = act] = true; } else if (!repeat) sim.tap(undefined, on.dataset.id); return; }
+  if (name === ' ' && on instanceof HTMLElement && on.matches('[data-k]:focus-visible')) { const act = on.dataset.k as Key['act']; if (act !== 'tap') held[instead = act] = true; else if (!repeat) sim.tap(undefined, on.dataset.id); return; }
   if (sim.task!.tap && !has(key) && (key === 'hold' && !has('hold') || key === 'right')) { if (!repeat || key === 'right') sim.tap(); } else held[key] = true;
 }
-let spaceAtWork = false, lent = false, instead: Held | null = null, pushed = 0;    // Space went down during a hands-on job. The down arrow is standing in for hold. Space is standing in for this button, since then.
+let spaceAtWork = false, lent = false, instead: Held | null = null, pushed = 0;    // Space went down during a hands-on job. The down arrow is standing in for hold. Space is standing in for this button. When it went down.
 /** Caps Lock changes nothing. */
 const named = (e: KeyboardEvent) => e.key.length === 1 ? e.key.toLowerCase() : e.key;
 addEventListener('keydown', e => {
@@ -80,11 +81,11 @@ addEventListener('keydown', e => {
   if (e.repeat && (e.key === 'Enter' || e.key === ' ' && (sim.mode !== 'task' || hud.reading))) { e.preventDefault(); return; }
   // Space on Paperwork or Sound presses that, whatever job is in hand.
   const working = sim.mode === 'task' && !hud.reading && !(key === ' ' && document.activeElement?.matches('.tool:focus-visible'));
-  if (key === ' ' && !e.repeat) spaceAtWork = working;
+  if (key === ' ' && !e.repeat) { spaceAtWork = working; pushed = performance.now(); }
   if (working && KEYS[key]) { e.preventDefault(); attempt(() => work(key, e.repeat)); return; }
   if (!e.repeat) hud.press(key);
 });
-addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } const k = KEYS[named(e)]; if (k) held[k] = false; if (k === 'down' && lent) lent = held.hold = false; 
+addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } const k = KEYS[named(e)]; if (k) held[k] = false; if (k === 'down' && lent) lent = held.hold = false;
   // A short press does as much as a quick finger, or Enter. Many switches send Space.
   if (k === 'hold' && instead) { const act = instead, on = document.activeElement; held[act] = false; instead = null; if (performance.now() - pushed < 250 && on instanceof HTMLElement && on.dataset.k === act) on.click(); } });
 /** The player is in another window. The clock stops until they come back, or press something here. */

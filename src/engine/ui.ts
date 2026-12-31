@@ -36,7 +36,7 @@ export class Hud {
   private bid: Bid = { spare: 0, margin: 0 }; private told = ''; private toldAt = 0; private then: (() => void) | null = null; private note: HTMLElement | null = null;
   /** Which page is up before the bidding starts, when it came up, and the difficulty picked last. */
   private at: 'title' | 'board' | 'drive' | 'levels' = 'title'; private since = 0; private pressed = 0; private lifted = 0; private level: Level = 'apprentice';
-  private stage: HTMLElement; private say = document.getElementById('say')!; private now: Now; private acts: Acts;
+  private stage: HTMLElement; private say = document.getElementById('say')!; private now: Now; readonly acts: Acts;
   muted = false;
   /** The last thing the player touched was a key. */
   typed = false;
