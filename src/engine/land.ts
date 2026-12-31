@@ -355,7 +355,7 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
         const h = byHour(d, clock ?? 12.75), k = clock === null ? 0 : h.k, u = sky as Record<string, T.IUniform>; dusk = clock === null ? 0 : h.dark; for (const l of homes) l.level(Math.max(dusk, storm * .45)); const now = k > 0 ? h : null; tint.copy(white); if (now) tint.lerp(now.lit, k);
         u.cloud.value.setRGB(1, .985, .96); u.gloom.value.setRGB(.38, .42, .46); u.stars.value = u.sunset.value = 0; u.sun.value = clock === null ? light.sun : h.sun;
         if (now) {
-          for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(now[q], k * (1 - storm * .5)); if (storm > 0) for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(some.copy(grey).multiply(tint), storm * .7);
+          for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(now[q], k * (1 - storm * .5)); if (storm > 0) for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(some.copy(grey).multiply(tint), storm * .7 * k);
           sky.glow.value.lerp(some.copy(now.warm).multiplyScalar(.45 * now.glow), k); u.cloud.value.lerp(now.cloud, k); u.gloom.value.multiply(tint); u.stars.value = now.stars * (1 - storm); u.sunset.value = now.sunset * (1 - storm * .8); u.far.value.copy(sky.low.value).lerp(now.far, k); u.moon.value.copy(now.moon);
           sun.color.lerp(now.key, k); sun.intensity += (now.power * (1 - storm * .7) - sun.intensity) * k;
         }

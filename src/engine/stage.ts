@@ -112,6 +112,6 @@ export class World {
   /** For a phone that can't keep up. */
   shadows(on: boolean) { this.shade = on; this.scene.traverse(o => { if (o instanceof T.DirectionalLight) o.castShadow = on; }); }
   resize(w: number, h: number) { this.renderer.setPixelRatio(this.scale); this.renderer.setSize(w, h, false); }
-  /** Get every shader ready now, so nothing stutters when it first comes into view. */
-  warm() { const hidden: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } }); this.renderer.compile(this.scene, this.cam); for (const o of hidden) o.visible = false; }
+  /** Get every shader ready now, so nothing stutters when it first comes into view. compile() knows nothing of a slice through the land, so a sliced place is drawn once as well. */
+  warm() { const hidden: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } }); this.renderer.compile(this.scene, this.cam); if (this.scene.userData.sliced) this.renderer.render(this.scene, this.cam); for (const o of hidden) o.visible = false; }
 }
