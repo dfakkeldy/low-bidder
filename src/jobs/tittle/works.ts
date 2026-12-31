@@ -154,42 +154,44 @@ export function works(scene: T.Scene) {
       isleCage.visible = isl > .38 && isl < .9; isleWall.visible = isl > .6; isleWall.scale.y = Math.max(.01, part(isl, .6, .88));
       // Bars in the first wall.
       if (bar && bar.where === 'abutment') lay = bar.placed; else if (w.cage >= 1) lay = Array(N).fill(true); else if (w.cage === 0) lay = Array(N).fill(false);
+      // A mesh that's hidden keeps its place in line but does no work.
+      if (bars.mesh.visible = w.wall < 1) {
       for (let i = 0; i < N; i++) { drop[i] = lay[i] ? Math.min(1, drop[i] + dt * 4) : 0; const z = NEW + 3 - (i + .5) / N * 6, y = (1 - ease(drop[i])) * 3, on = drop[i] > 0 ? 1 : .0001; bars.put(i * 2, [-FACE - .12, (WALL.base + 2.25) / 2 + y, z], [on, 1.1 * on, on], [0, 0, 0], C.rebar); bars.put(i * 2 + 1, [-FACE - .9, (WALL.base + 3.6) / 2 + y, z], [on, 2.45 * on, on], [0, 0, 0], C.rebar); }
       for (let i = 0; i < 7; i++) { const on = w.cage > .01 || w.forms > .1 && w.footing > .5 ? 1 : .0001; bars.put(N * 2 + i, [-FACE - (i > 1 ? .9 : .16), i > 1 ? 1.35 + (i - 2) * .52 : 1.4 + i * .6, NEW], [on, 5.8 * on, on], [Math.PI / 2, 0, 0], 0x6a4130); }
-      bars.done(); bars.mesh.visible = w.wall < 1;
+      bars.done(); }
       // Concrete in the first wall: rough and full of stones until it has been vibrated.
       if (pour?.where === 'abutment') holesWall = pour.vib; else if (w.wall === 0) holesWall = Array(36).fill(1);
       const conc = pour?.where === 'abutment' ? pour.conc : w.wall * 36, patched = s.defects.some(d => d.id === 'honeycomb') || s.diary.some(d => d.what === 'honeycall' || d.what === 'honeypatch');
-      for (let i = 0; i < 36; i++) {
+      if (cells.mesh.visible = stones.mesh.visible = conc > 0) { for (let i = 0; i < 36; i++) {
         const r = Math.floor(i / 9), c = i % 9, on = clamp(conc - i, 0, 1), y0 = ROWS[r], h = (ROWS[r + 1] - y0) * Math.max(.0001, on), deep = r < 2 ? 1.1 : .4, v = clamp(holesWall[i], 0, 1), z = NEW + 3 - (c + .5) / 9 * 6;
         hue.copy(pour ? fresh : cement).lerp(rough, (1 - v) * (pour ? .55 : patched ? .22 : .5));
         cells.put(i, [-(r < 2 ? FACE + .55 : FACE + .9), y0 + h / 2, z], on > 0 ? [deep, h, 6 / 9] : .0001, [0, 0, 0], hue.getHex());
         for (let q = 0; q < 9; q++) { const [a, b, d] = scatter[i * 9 + q], size = (1 - v) * on * (patched && !pour ? 0 : 1) * (.07 + d * .06); stones.put(i * 9 + q, [-(r < 2 ? FACE : FACE + .7) + .01, y0 + a * h, z + (b - .5) * .62], size > .002 ? size : .0001, [a * 6, b * 6, 0], q % 3 ? 0x8a857a : 0x6b675e); }
       }
-      cells.done(); stones.done(); cells.mesh.visible = stones.mesh.visible = conc > 0;
+      cells.done(); stones.done(); }
       // Fill and rock.
       for (const g of fills) { g.visible = w.fill > .01; g.scale.y = Math.max(.01, w.fill); }
-      const shown = Math.floor(R * w.armour); at.forEach((r, i) => rocks.put(i, r.at, i < shown ? r.size : .0001, r.turn, r.low ? 0x6f736d : [C.rock, C.rockDark, 0xa3a09a][i % 3])); rocks.done(); rocks.mesh.visible = shown > 0;
+      const shown = Math.floor(R * w.armour); if (rocks.mesh.visible = shown > 0) { at.forEach((r, i) => rocks.put(i, r.at, i < shown ? r.size : .0001, r.turn, r.low ? 0x6f736d : i % 3 ? i % 3 > 1 ? 0xa3a09a : C.rockDark : C.rock)); rocks.done(); }
       // Steel.
       towers.visible = w.towers > .02; towers.position.y = -(1 - ease(w.towers)) * 5;
       const set = lift ? lift.n : w.deckForms > 0 || s.diary.some(d => d.what === 'levels') || s.beat?.what === 'levels' || (['knocks', 'lifted'].includes(s.card)) ? 3 : 0;
       for (let i = 0; i < 3; i++) { const slot = lift ? lift.from > 0 ? i : 2 - i : i, g = sections[slot], hanging = lift && i === lift.n && lift.rest <= 0; g.visible = i < set || !!hanging; g.position.set(hanging ? lift!.x : SEATS[slot], BEAM.y + (hanging ? lift!.y : 0), NEW); g.rotation.z = hanging ? clamp(lift!.sway * .05, -.06, .06) : 0; }
       // Deck.
       const forms = s.site.deck >= 1 && !pour && s.card !== 'decksmooth' ? 0 : w.deckForms * 10;
-      for (let i = 0; i < 10; i++) { const on = clamp(forms - i, 0, 1); deckForms.put(i, [-HALF + (i + .5) * L / 10, DECK.y + (1 - ease(on)) * 2, NEW], on > 0 ? 1 : .0001); } deckForms.done(); deckForms.mesh.visible = forms > 0;
+      if (deckForms.mesh.visible = forms > 0) { for (let i = 0; i < 10; i++) { const on = clamp(forms - i, 0, 1); deckForms.put(i, [-HALF + (i + .5) * L / 10, DECK.y + (1 - ease(on)) * 2, NEW], on > 0 ? 1 : .0001); } deckForms.done(); }
       for (let i = 0; i < M; i++) { const on = bar?.where === 'deck' ? bar.placed[i] : w.deckBars >= 1; matDrop[i] = on ? Math.min(1, matDrop[i] + dt * 4) : 0; mats.put(i, [-HALF + (i + .5) * L / M, DECK.y + (1 - ease(matDrop[i])) * 2, NEW], matDrop[i] > 0 ? 1 : .0001); } mats.done(); mats.mesh.visible = w.deck < 1;
       if (pour?.where === 'deck') holesDeck = pour.vib; else if (w.deck === 0) holesDeck = Array(30).fill(1);
       const wet = pour?.where === 'deck' ? pour.conc : w.deck * 30;
-      for (let i = 0; i < 30; i++) {
+      slab.mesh.visible = wet > 0; if (grit.mesh.visible = !!pour && wet > 0) grit.done(); if (wet > 0) { for (let i = 0; i < 30; i++) {
         const on = clamp(wet - i, 0, 1), wide = L / 30, v = clamp(holesDeck[i], 0, 1), x = -HALF + (i + on / 2) * wide;
         hue.copy(pour ? fresh : cement).lerp(rough, pour ? (1 - v) * .6 : 0); slab.put(i, [x, DECK.y + DECK.thick / 2, NEW], on > 0 ? [wide * on, DECK.thick, DECK.width] : .0001, [0, 0, 0], hue.getHex());
-        for (let q = 0; q < 16; q++) { const [a, b, d] = gs[i * 16 + q], size = pour ? (1 - v) * on * (.08 + d * .07) : 0; grit.put(i * 16 + q, [x + (a - .5) * wide, DECK.y + DECK.thick, NEW + (b - .5) * 4.8], size > .002 ? size : .0001, [a * 6, b * 6, 0], q % 3 ? 0x8a857a : 0x6b675e); }
+        if (pour) for (let q = 0; q < 16; q++) { const [a, b, d] = gs[i * 16 + q], size = (1 - v) * on * (.08 + d * .07); grit.put(i * 16 + q, [x + (a - .5) * wide, DECK.y + DECK.thick, NEW + (b - .5) * 4.8], size > .002 ? size : .0001, [a * 6, b * 6, 0], q % 3 ? 0x8a857a : 0x6b675e); }
       }
-      slab.done(); grit.done(); slab.mesh.visible = wet > 0; grit.mesh.visible = !!pour && wet > 0;
+      slab.done(); }
       const curing = s.beat?.what === 'seven' || s.beat?.what === 'three', c = Math.round(w.rails > .05 ? 0 : w.cover);
       burlap.visible = (curing || c > 0) && w.deck >= 1 && w.rails < .05; const under = /^void/.test(s.choice ?? s.beat?.what ?? s.card); tarp.visible = burlap.visible && (c === 1 || c === 2) && !under; blanket.visible = burlap.visible && c === 2 && !under; if (tarp.visible || under) burlap.visible = false; tent.visible = (burlap.visible || !!pour && s.approved) && (c === 3 || !!pour && s.approved);
       if (pour) tent.visible = false;
-      for (let i = 0; i < 10; i++) { const on = clamp(w.rails * 10 - i, 0, 1); rails.put(i, [-HALF + (i + .5) * L / 10, ROAD + (1 - ease(on)) * 1.5, NEW], on > 0 ? 1 : .0001); } rails.done(); rails.mesh.visible = w.rails > 0;
+      if (rails.mesh.visible = w.rails > 0) { for (let i = 0; i < 10; i++) { const on = clamp(w.rails * 10 - i, 0, 1); rails.put(i, [-HALF + (i + .5) * L / 10, ROAD + (1 - ease(on)) * 1.5, NEW], on > 0 ? 1 : .0001); } rails.done(); }
       approach.visible = w.rails > .5; cause.visible = w.causeway > .01; cause.scale.y = Math.max(.01, ease(w.causeway)); detour.visible = w.causeway > .5;
       for (const d of Object.keys(marks) as DefectId[]) marks[d].visible = s.defects.some(x => x.id === d && x.state === 'showed' && (x === s.showing || !x.billed));      // Yours to fix means fixed by the next time you look.
       const open = under || s.defects.some(d => d.id === 'voids' && d.state !== 'fixed'), filled = /^voidpatch/.test(s.beat?.what ?? s.card) || !under; gaps.mesh.visible = open && w.deck >= 1;
