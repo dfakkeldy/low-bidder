@@ -325,13 +325,14 @@ export abstract class Sim<Site extends { snow: number } = any> {
    *  the player is hiding. */
   get toGo() {
     if (this.certificate) return 0;
-    const { cost, days } = this.ahead;
-    return cost + days * this.book.daily + this.past(days) * this.book.late;
+    const { cost, days } = this.#ahead;
+    return cost + days * this.book.daily + this.#past(days) * this.book.late;
   }
   /** Days past the contract date the job is heading for, done right from here. */
-  get slip() { return this.certificate ? 0 : this.past(this.ahead.days); }
-  private past(days: number) { return Math.max(0, Math.floor(this.day + days) - this.due); }
-  private get ahead(): Cost {
+  get slip() { return this.certificate ? 0 : this.#past(this.#ahead.days); }
+  // These two are hidden for good, so that a job can use the names for itself.
+  #past(days: number) { return Math.max(0, Math.floor(this.day + days) - this.due); }
+  get #ahead(): Cost {
     let cost = 0, days = 0; const add = (j: Cost) => { cost += j.cost; days += j.days; };
     if (this.storm && this.queue.some(i => this.breather(i))) add(this.book.plan.storm);
     const item = (i: Item<Site>) => { if (i.type === 'beat') add(i); if (i.type === 'choice' && i.id !== 'certificate') add(this.right(i.id, i === this.now, this.day + days)); if (i.type === 'do') for (const k of i.plan ?? []) add(this.planned(k)); };

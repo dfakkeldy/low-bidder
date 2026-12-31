@@ -106,7 +106,7 @@ test('the calendar has no leap years', () => { assert.deepEqual(dateOf(365), { m
 test('no real contractor is ever named', () => {
   // The player is the contractor. Names are kept only as fingerprints, in each job's file in test/jobs, so nothing here names them either.
   const NAMES = new Set(Object.values(PLAYERS).flatMap(p => p.names)), skip = /node_modules|test-results|\.git$|package-lock|\.woff2$|\.DS_Store/;
-  for (const x of NAMES) assert.match(x, /^[0-9a-f]{64}$/); for (const [id, p] of Object.entries(PLAYERS)) assert.ok(p.names?.length, `test/jobs/${id}.mjs has no names, so nothing would catch the real one`);
+  for (const x of NAMES) assert.match(x, /^[0-9a-f]{64}$/); for (const [id, p] of Object.entries(PLAYERS)) assert.ok(p.names?.length || p.phrases?.length, `test/jobs/${id}.mjs has no names, so nothing would catch the real one`);
   const files = dir => readdirSync(dir).filter(f => !skip.test(f)).flatMap(f => { const p = dir + '/' + f; return statSync(p).isDirectory() ? files(p) : [p]; });
   const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), all = files(root), seen = new Map();
   assert.ok(existsSync(root + '/dist/index.html'), 'build first, so the finished game is checked too');
