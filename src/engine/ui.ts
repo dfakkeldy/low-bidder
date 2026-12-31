@@ -97,7 +97,7 @@ export class Hud {
   }
   private board() {
     const { job, jobs, results } = this.now, B = W.BOARD;
-    const n = el(`<section class="sheet board ${jobs.length > 4 ? 'three' : jobs.length > 2 ? 'two' : jobs.length > 1 ? 'pair' : ''}"><div class="in">${this.top(`<h2>${B.title}</h2><p class="quiet">${B.sub}</p>`, B.toTitle)}
+    const n = el(`<section class="sheet board ${jobs.length > 4 ? 'three' : jobs.length > 2 ? 'two' : ''}"><div class="in">${this.top(`<h2>${B.title}</h2><p class="quiet">${B.sub}</p>`, B.toTitle)}
       <ol class="tenders">${jobs.map((j, i) => `<li><button class="tender" data-job="${j.id}" ${j === job ? 'data-first' : ''}>${tender(j.words, i + 1, results.top(j.id))}</button></li>`).join('')}</ol><div class="foot"></div></div></section>`), foot = n.querySelector('.foot')!;
     const on = (what: string, fn: () => void) => { const b = foot.querySelector<HTMLElement>(`[data-${what}]`); if (b) b.onclick = fn; return b; };
     const note = () => { foot.innerHTML = `<p class="quiet">${results.kept ? B.kept : B.loose}</p>${results.any ? `<button class="small" data-clear>${B.clear}</button>` : ''}`; return on('clear', ask); };

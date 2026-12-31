@@ -25,10 +25,10 @@ let n = 0; const ok = name => { n++; console.log('ok  ' + name); };
 
 { // ---------------------------------------------------------------- how it looks
   const { browser, page, problems } = await open({ query: 'mute&seed=7' });
-  for (const [w, h] of [[390, 844], [360, 640], [844, 390], [640, 360], [768, 1024], [1280, 800]]) for (const many of [1, 2, 4, 6]) {
-    await page.setViewportSize({ width: w, height: h }); await put(page, many); await store(page, many === 1 ? {} : SOME); const at = `${many} at ${w}x${h}`;
+  for (const [w, h] of [[390, 844], [360, 640], [844, 390], [640, 360], [768, 1024], [1280, 800]]) for (const [many, done] of [[1, false], [1, true], [2, true], [4, true], [6, true]]) {
+    await page.setViewportSize({ width: w, height: h }); await put(page, many); await store(page, done ? SOME : {}); const at = `${many} at ${w}x${h}`;
     const shot = name => page.screenshot({ path: `${out}/${name}-${w}x${h}.png` });
-    for (const [name, go] of [['board-' + many, () => job.hud.to('board')], ...many === 4 ? [['levels', () => job.hud.to('levels')], ['clear', () => { job.hud.to('board'); document.querySelector('[data-clear]').click(); }]] : []]) {
+    for (const [name, go] of [[`board-${many}${done ? '' : '-new'}`, () => job.hud.to('board')], ...many === 4 ? [['levels', () => job.hud.to('levels')], ['clear', () => { job.hud.to('board'); document.querySelector('[data-clear]').click(); }]] : []]) {
       await page.evaluate(go); await wait(200); await shot(name);
       const wrong = await page.evaluate(() => {
         const bad = [], sheet = document.querySelector('.sheet'), inside = sheet.querySelector('.in'), S = sheet.getBoundingClientRect(), hits = b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return b.contains(e); };
