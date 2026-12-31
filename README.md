@@ -28,10 +28,12 @@ Your best result for each job stays in your browser, with the sound setting. Not
 
 | | Pick an answer | Drive, vibrate, lower | Steer the steel | Lay bars |
 |---|---|---|---|---|
-| Mouse or touch | Press it | Hold the button, or hold on the concrete | Arrows on screen | Drag across the cage |
+| Mouse or touch | Press it | Hold the button, or hold on the concrete | Arrows on screen | Press the button, or drag across the cage |
 | Keyboard | **1** to **5**, or Tab and Enter | Hold **Space** | **←** **→** | **Space** |
 
-Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperwork. On the job board, a card's number picks it, and **Esc** goes back.
+Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperwork. On the job board, a card's number picks it, and **Esc** goes back. Tab reaches every button, in Safari too, and Space or Enter presses it. The concrete can be worked one press at a time.
+
+The clock stops while the paperwork is open, and when you go to another window. If you leave in the middle of a job, with the browser's Back button or by closing the page, the game asks first.
 
 ## Change it
 
@@ -52,7 +54,8 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 
 `npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes a few seconds. These need Edge or Chrome:
 
-- `npm run test:browser` looks over the job board, then plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about four minutes.
+- `npm run test:browser` looks over the job board, tries everything that has gone wrong before, then plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about seven minutes.
+- `GAME_ENGINE=webkit node --experimental-strip-types test/board.mjs` looks over the board as Safari would, and `firefox` as Firefox would. They need `npx playwright-core install webkit firefox` first.
 - `node --experimental-strip-types tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
 - `node --experimental-strip-types tools/quotes.mjs` checks every quoted rule against the published documents.
 
