@@ -51,6 +51,35 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 - Each fault can be seen where its cause is.
 - Keep a frame under about 250 draws and 250,000 triangles.
 
+## Night, seasons and tides
+
+All of these are off until a job asks, and cost nothing when they're off.
+
+### The hour of the day
+
+Put `hours: true` in the `LandMap`. In `draw`, before `sky`, call `land.hour(h)` with the time from 0 to 24, as a number that changes smoothly. `null` is the plain daylight every map starts with. The sun follows the date and the clock, so a December afternoon is dark by 17:30 and a June one isn't until 22:00. After dark the same light becomes the moon.
+
+- `land.dark` runs from 0 in daylight to 1 after dusk. Give it to anything that lights up. `darkness(day, hour)` in `hours.ts` works it out with no picture.
+- The sun sets about 90 degrees round from where it stands at noon. `sun.turn` moves both, and `sun.moon` moves the moon. Point the camera at a sunset and the job goes dark in front of it, so for work at dusk keep the sun to one side.
+- Say what time it is in the words too. Don't make a player read a colour.
+
+### Maples, birches and marsh grass
+
+- `hardwood: .4` makes four trees in ten maples and birches. `hardwood: { share: .4, birch: .6 }` says how many of those are birches. They leaf out in May, turn in early October, and are bare by mid November. The day is the one the engine already gives `sky`.
+- `marsh: { n: 1500, at: [0, 0], wide: 60, deep: 50 }` grows cordgrass wherever the ground is .7 metres either side of high water. `low`, `high` and `tall` change that. It's green in summer, rust and gold in October, and straw in winter.
+- A maple or a birch is about 350 triangles, twice a spruce, and a tuft of cordgrass is 24. Trees outside the shadow box aren't drawn twice.
+
+### A big tide
+
+Keep 0 at high water, because snow and the shore both go by it. Then:
+
+1. `water: { range: 12 }` in the `LandMap`, for a sea that never falls more than 12 metres.
+2. `...mudflat({ shores, low: 13.5, run: 50, creeks: [{ line, wide: 4, deep: 2 }] })` from `tide.ts` gives the map its `rise` and `tone`: a marsh shelf, a bank, red mud with gullies, and creeks. `low` must be deeper than `range`, or the sea has an edge. If you write your own `rise`, the same goes.
+3. `land.tide(y)` every frame, from 0 down to -12.
+4. In the place, `ground: (x, z) => land.surface(x, z)` keeps the camera out of the sea and the mud, and `lowest = -20` lets it go down there at all.
+
+Boats sit on the mud when the water leaves them. The mud shines where the water has just been. Anything of your own that floats needs `Math.max(tide, ground)`.
+
 ## Checking it
 
 `npm test` finds the new files by itself. Then:
