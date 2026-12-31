@@ -30,7 +30,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)'); world.calm = still
 
 // ------------------------------------------------------------------ hands
 const held: Record<Held, boolean> = { hold: false, left: false, right: false, up: false, down: false }; let spot: Spot | null = null;
-const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), up: (held.up ? 1 : 0) - (held.down ? 1 : 0), hold: held.hold, at: spot && spot.u, across: spot && spot.v });
+const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), up: (held.up ? 1 : 0) - (held.down ? 1 : 0), hold: held.hold, at: spot && spot.u, across: spot && spot.v, both: held.left && held.right });
 /** A tap holds its button for a moment. The next press, or the end of the job, ends that first. */
 let nudge = 0, nudged: Held | null = null; const calm = () => { clearTimeout(nudge); if (nudged) held[nudged] = false; nudged = null; };
 const letGo = () => { calm(); for (const k in held) held[k as Held] = false; spot = null; instead = near = null; };

@@ -19,6 +19,8 @@ const face = (label: string) => label.replace(/[←→↑↓◀▶▲▼]/g, a =
 /** How long a page has to be up before a finger or a mouse can press anything on it, in milliseconds. The other half of a double click, or a finger still busy with
  *  the last thing, mustn't answer what has just come up under it. Keys have no such trouble. */
 const SETTLE = 500;
+/** The page under the folder was already read, so it only waits long enough for the second half of a double press on Close. */
+const AGAIN = 250;
 const BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.500h6l2 2.500h8v11.500H4z"/><path d="M8 13h8M8 16h5"/></svg>';
 const horn = (on: boolean) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${on ? '<path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>' : '<path d="M16 9.500l5 5M21 9.500l-5 5"/>'}</svg>`;
 
@@ -270,7 +272,7 @@ export class Hud {
     const next = i >= 0 ? all[i + (e.shiftKey ? -1 : 1)] : f.contains(on) ? e.shiftKey ? all.filter(x => x.compareDocumentPosition(on) & 4).at(-1) : all.find(x => on.compareDocumentPosition(x) & 4) : undefined;
     (next ?? all.at(e.shiftKey ? -1 : 0))!.focus();
   }
-  shut() { if (!this.folder) return; this.folder.remove(); this.folder = null; this.since = performance.now(); this.back?.isConnected && this.back.focus({ preventScroll: true }); const then = this.then; this.then = null; then?.(); }
+  shut() { if (!this.folder) return; this.folder.remove(); this.folder = null; this.since = Math.max(this.since, performance.now() - SETTLE + AGAIN); this.back?.isConnected && this.back.focus({ preventScroll: true }); const then = this.then; this.then = null; then?.(); }
   /** The browser's Back button, with a job signed for and not finished. Shutting this in any way but one stays. */
   quit() {
     const Q = W.QUIT, f = this.open(`<div class="page"><h2>${Q.title}</h2><p style="margin-top:9px">${Q.text}</p><div class="both"><button class="btn second shut">${Q.stay}</button><button class="btn" data-leave>${Q.leave}</button></div></div>`, Q.title, () => this.acts.stay());

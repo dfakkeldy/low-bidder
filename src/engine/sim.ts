@@ -8,8 +8,8 @@ export type Mode = 'title' | 'desk' | 'letting' | 'lost' | 'choice' | 'task' | '
 export interface Cost { cost: number; days: number }
 /** time: what it takes off a clock, in words ("4 h"), on a job where hours matter. It shows where the button would say it's free, or that no time is lost. */
 export interface Option extends Cost { id: string; time?: string }
-/** What the hands are doing. side and up run from -1 to 1. at and across say where a finger is on the work, 0 to 1. */
-export interface Input { side: number; hold: boolean; at: number | null; up?: number; across?: number | null }
+/** What the hands are doing. side and up run from -1 to 1. at and across say where a finger is on the work, 0 to 1. both: left and right are down together, so side is 0. */
+export interface Input { side: number; hold: boolean; at: number | null; up?: number; across?: number | null; both?: boolean }
 export const STILL: Input = { side: 0, up: 0, hold: false, at: null, across: null };
 /** Seconds a hands-on job waits for idle hands before the crew carries on without them. */
 export const PATIENCE = 40;
