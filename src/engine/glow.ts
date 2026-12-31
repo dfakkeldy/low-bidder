@@ -116,7 +116,9 @@ export function skyline(scene: T.Scene, city: City): { level(n: number): void } 
     face(A, B, lo, hi, 1 * blind, id, w); face(B, D, lo, hi, .72 * blind, id + 3, d); face(E, A, lo, hi, .84 * blind, id + 7, d);
     const k = pos.length / 3; for (const q of [A, B, D, E]) { pos.push(q[0], hi, q[1]); uv.push(0, 0); info.push(-1.1, id); } index.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
-  block(long / 2, -6, long * 1.12, 60, y - 30, y, 1, true);
+  // The ground under it: flat on top, and sloping away into the sea on every side, so a falling tide bares a shore and not a wall.
+  const rim = (out: number, h: number) => ([[-10 - out, -5 - out], [long + 10 + out, -5 - out], [long + 10 + out, 70], [-10 - out, 70]] as XZ[]).map(([a, b]): XYZ => [from[0] + ux * a + bx * b, h, from[1] + uz * a + bz * b]), crest = rim(0, y), foot = rim(70, y - 24);
+  for (const q of [crest, [foot[0], foot[1], crest[1], crest[0]], [foot[1], foot[2], crest[2], crest[1]], [foot[3], foot[0], crest[0], crest[3]]]) { const k = pos.length / 3; for (const c of q) { pos.push(...c); uv.push(0, 0); info.push(-.9, 0); } index.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   for (let i = 0; i < n; i++) {
     const back = i % 3 === 0, u = (i + .5 + (r() - .5) * .8) / n, hump = Math.exp(-Math.pow((u - .56) / .2, 2)) + .45 * Math.exp(-Math.pow((u - .2) / .09, 2)), h = 8 + r() * 9 + (tall - 14) * hump * (.35 + .65 * r()) * (back ? 1 : .8), w = 10 + r() * 13, d = 10 + r() * 10, at = u * long, id = i * 17.3 + 1, set = back ? 14 + r() * 22 : r() * 8;
     block(at, set, w, d, y, y + h, id); if (h > 30 && r() < .6) { const s = h * (.12 + r() * .1); block(at, set + 2, w * .62, d * .6, y + h, y + h + s, id + 5); }
@@ -136,6 +138,7 @@ export function skyline(scene: T.Scene, city: City): { level(n: number): void } 
       ${NOISE}
       void main() { float id = floor(vInfo.y + .5), face = abs(vInfo.x), tone = h(vec2(id, 3.)); vec2 cell = vec2(2.6 + 1.5 * h(vec2(id, 9.)), 3.3), q = vUv / cell, i = floor(q), f = fract(q), w = fwidth(q) * .75 + .001;
         vec3 wall = mix(mix(vec3(.66, .65, .62), vec3(.55, .59, .63), step(.5, tone)), vec3(.60, .53, .49), step(.82, tone)) * (.72 + .45 * h(vec2(id, 21.))) * face, night = mix(vec3(.035, .055, .115), vec3(.10, .13, .22), h(vec2(id, 5.))) * (.45 + .75 * face) + vec3(.10, .075, .05) * exp(-vUv.y * .09) * step(0., vInfo.x);
+        if (id < .5) { wall = vec3(.42, .36, .30); night = vec3(.045, .055, .09); }
         vec2 edge = smoothstep(vec2(.16, .22) - w, vec2(.16, .22) + w, f) * (1. - smoothstep(vec2(.84, .74) - w, vec2(.84, .74) + w, f)); float glass = edge.x * edge.y * step(0., vInfo.x);
         vec3 c = mix(wall * (1. - .35 * glass), night, uOn);
         #ifdef USE_FOG

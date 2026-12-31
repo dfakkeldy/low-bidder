@@ -92,7 +92,7 @@ this.lamps.level(land.dark); this.beams.level(land.dark); this.work.level(land.d
 
 ### A city across the water
 
-`this.city = skyline(scene, { from: [-80, -350], to: [190, -330] })` stands about 46 buildings along that line, and `this.city.level(land.dark)` lights it. It's three draws and about 1,500 triangles. Put it 200 to 500 metres off: nearer than that, the windows look like stickers. Keep it out past any land it would have to stand behind, and take `tall` down from 75 for a town.
+`this.city = skyline(scene, { from: [-80, -350], to: [190, -330] })` stands about 46 buildings along that line, and `this.city.level(land.dark)` lights it. It's three draws and about 1,000 triangles. Put it 200 to 500 metres off: nearer than that, the windows look like stickers. Keep it out past any land it would have to stand behind, and take `tall` down from 75 for a town.
 
 ### A cut through the ground
 
@@ -116,7 +116,7 @@ this.cut.water(x => tide - .1 * x);                                             
 
 - `hardwood: .4` makes four trees in ten maples and birches. `hardwood: { share: .4, birch: .6 }` says how many of those are birches. They leaf out in May, turn in early October, and are bare by mid November. The day is the one the engine already gives `sky`.
 - `marsh: { n: 1500, at: [0, 0], wide: 60, deep: 50 }` grows cordgrass wherever the ground is .7 metres either side of high water. `low`, `high` and `tall` change that. It's green in summer, rust and gold in October, and straw in winter.
-- A maple or a birch is about 350 triangles, twice a spruce, and a tuft of cordgrass is 24. Trees outside the shadow box aren't drawn twice.
+- A maple or a birch is about 450 triangles, three times a spruce, and a tuft of cordgrass is 24. Trees outside the shadow box aren't drawn twice.
 
 ### A big tide
 

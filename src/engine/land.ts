@@ -351,8 +351,9 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
         if (now) {
           for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(now[q], k * (1 - storm * .5)); if (shade) for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(lit(new T.Color(0x77848a), shade), storm * .7);
           sky.glow.value.copy(now.key).multiplyScalar(.45 * Math.min(1, now.power) * (now.from === now.moon ? 0 : 1)).multiplyScalar(now.stars > .5 ? 0 : 1); u.cloud.value.lerp(now.cloud, k); u.gloom.value.multiply(white.clone().lerp(now.lit, k)); u.stars.value = now.stars * (1 - storm); u.sunset.value = now.sunset * (1 - storm * .8); u.far.value.copy(sky.low.value).lerp(now.far, k); u.moon.value.copy(now.moon);
-          light.sun.copy(now.from); sun.color.lerp(now.key, k); sun.intensity += (now.power * (1 - storm * .7) - sun.intensity) * k;
+          sun.color.lerp(now.key, k); sun.intensity += (now.power * (1 - storm * .7) - sun.intensity) * k;
         }
+        if (clock !== null) light.sun.copy(h.from);        // All day, not only at dusk, or the shadows would jump when dusk began.
         fill.color.copy(FILL[0]); fill.groundColor.copy(FILL[1]); if (now) { fill.color.lerp(now.above, k); fill.groundColor.lerp(now.below, k); fill.intensity += (now.fill + snow * .15 - storm * .2 - fill.intensity) * k; }
         const wet = now ? white.clone().lerp(now.lit, k) : white; sea.light(wet, now ? DAYGLINT.clone().lerp(now.glint, k) : DAYGLINT); (look as Record<string, T.IUniform>).uDim.value.copy(wet).lerp(white, .25);
         sun.position.copy(sun.target.position).addScaledVector(light.sun, 100);
