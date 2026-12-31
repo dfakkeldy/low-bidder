@@ -85,7 +85,8 @@ this.work = worklights(scene, [{ at: head, to: [10, 3.6, 0] }]);
 this.lamps.level(land.dark); this.beams.level(land.dark); this.work.level(land.dark);
 ```
 
-- The pieces are `halo`, `pool` (light lying on flat ground), `pane` (a lit window), `beam`, `streak` (its reflection on the water) and `lamp` (a halo and its streak). They come on a few at a time as the level goes from 0 to 1, and at 0 they aren't drawn.
+- The pieces are `halo`, `pool` (light lying on flat ground), `pane` (a lit window), `beam`, `streak` (its reflection on the water) and `lamp` (a halo and its streak). They come on a few at a time as the level goes from 0 to 1, and at 0 they aren't drawn. For a light that pulses or fades, use the second number: `level(1, bright)`. `headlights` only fade.
+- With reduced motion on, the stars, the marsh and the city's red beacons hold still by themselves. For a light you pulse yourself, look at `f.calm`.
 - With `hours: true`, the houses in the map light their own windows and the boats their riding lights.
 - **`worklights` are real lights. Two is the limit, three at a pinch**, because each one is worked out for every pixel of everything. Build them with the place. A light added later stops the game while every shader is made again. `power: 3` is about as strong as the sun, and they cast no shadows.
 - A `streak` only shows on water at the tide's level, so not on a brook with its own `top`. A `pool` is flat, so it cuts into sloping ground.
@@ -108,7 +109,7 @@ this.cut.water(x => tide - .1 * x);                                             
 ```
 
 - **On its own:** `land.show(false)` takes the country away and leaves plain sky behind it. Bring it back with `true` when the camera moves on.
-- **In place:** put `sliced: true` in the `LandMap`, and give `cut` a `top` that follows the ground (`x => lie.height(x, z)`) and `turf: null`. Then `land.slice([0, 9])` hides the ground, water, growth, houses and boats on the camera's side of the line, and `land.slice(null)` puts them back. Things of your own in front are yours to hide. Make it longer than the picture is wide, with a last layer thick enough to fill the bottom of an upright phone, and set `lowest` and `ground` so the camera can get down there.
+- **In place:** put `sliced: true` in the `LandMap`, and give `cut` a `top` that follows the ground (`x => lie.height(x, z)`) and `turf: null`. Then `land.slice([0, 9])` hides everything in the map on the camera's side of the line, and `land.slice(null)` puts it back. A tree, stone, house or boat that stands across the line goes too, whole, so keep the ones that matter a few metres behind it. Streaks on the water stop there. Other things of your own in front are yours to hide. Make it longer than the picture is wide, with a last layer thick enough to fill the bottom of an upright phone, and set `lowest` and `ground` so the camera can get down there.
 - Where the water stands higher than the surface, it's drawn as open water. `cut.floor(2, x)` is the bottom of the third layer, to found a pile on.
 - The face has some light of its own, so it reads in shade and at night. Browns come out stronger than you'd think: start greyer than the colour you want.
 

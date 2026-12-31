@@ -45,8 +45,8 @@ const FACE = (rough = .92) => { const m = new T.MeshStandardMaterial({ vertexCol
 export function cut(parent: T.Object3D, spec: Cut): Slice {
   const { long, layers, back = 3, seed = 3 } = spec, g = group(parent, ...spec.at), half = long / 2, n = Math.max(24, Math.min(140, Math.round(long * 3))), rnd = randomSequence(seed), top = spec.top ?? (() => 0); g.rotation.y = spec.yaw ?? 0;
   const xs = Array.from({ length: n + 1 }, (_, i) => -half + long * i / n), edge = (k: number, x: number) => { const a = layers[k].rough ?? .12; return k === layers.length - 1 ? 0 : a * (Math.sin(x * .9 + k * 2.1) * .5 + Math.sin(x * 2.3 + k * 5.3) * .3 + Math.sin(x * .37 + k) * .6); };
-  const thick = (k: number, x: number) => { const [a, b] = layers[k].thick, u = x / long + .5; return a + (b - a) * u; }, base = Math.min(...[-half, 0, half].map(x => top(x) - layers.reduce((s, _, k) => s + thick(k, x), 0)));
-  const floor = (k: number, x: number): number => { if (k < 0) return top(x); if (k === layers.length - 1) return base; let y = top(x); for (let i = 0; i <= k; i++) { const t = thick(i, x); y -= t; } return y + edge(k, x) * Math.min(1, thick(k, x) / .4, thick(k + 1, x) / .4); };
+  const thick = (k: number, x: number) => { const [a, b] = layers[k].thick, u = x / long + .5; return a + (b - a) * u; }, base = Math.min(...xs.map(x => top(x) - layers.reduce((s, _, k) => s + thick(k, x), 0)));
+  const floor = (k: number, x: number): number => { if (k < 0) return top(x); if (k === layers.length - 1) return base; let y = top(x); for (let i = 0; i <= k; i++) { const t = thick(i, x); y -= t; } return Math.max(base, y + edge(k, x) * Math.min(1, thick(k, x) / .4, thick(k + 1, x) / .4)); };
   const roof = (k: number, x: number) => floor(k - 1, x), c = new T.Color(), shade = (hex: number, by: number) => c.setHex(hex).multiplyScalar(by).getHex(), blend = (a: number, b: number, t: number) => c.setHex(a).lerp(new T.Color(b), t).getHex();
 
   // ---------------------------------------------------------------- the face, layer by layer, with a dark line of shadow under each
@@ -97,7 +97,7 @@ export function cut(parent: T.Object3D, spec: Cut): Slice {
   const wet = new T.BufferGeometry(), wp = new Float32Array((n + 1) * 6 * 3), wi: number[] = []; wet.setAttribute('position', new T.BufferAttribute(wp, 3));
   const LINE = [.80, .95, 1, .95], OPEN = [.16, .42, .52, .42], DEEP = [.06, .24, .34, .66], SOAK = [.04, .17, .30, .30], tint = new Float32Array((n + 1) * 6 * 4); for (let i = 0; i <= n; i++) [LINE, LINE, OPEN, DEEP, SOAK, [.03, .11, .22, .42]].forEach((q, j) => tint.set(q, (i * 6 + j) * 4)); wet.setAttribute('color', new T.BufferAttribute(tint, 4));
   for (let i = 0; i < n; i++) for (const k of [0, 2, 4]) { const a = i * 6 + k, b = a + 6; wi.push(a, a + 1, b + 1, a, b + 1, b); } wet.setIndex(wi);
-  const wash = new T.Mesh(wet, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); wash.frustumCulled = false; wash.visible = false; wash.renderOrder = 1; g.add(wash);
+  const wash = new T.Mesh(wet, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); wash.frustumCulled = false; wash.visible = false; wash.renderOrder = 1; g.add(wash);
   const mark = group(g), m = new Parts(); m.tri(0x2f86b8, [-.2, .36, 0], [0, .03, 0], [.2, .36, 0]); for (const [w, y] of [[.3, -.1], [.18, -.18], [.08, -.26]]) m.box(0xd6f1fb, [0, y, 0], [w, .028, .01]); const flag = new T.Mesh(m.geometry(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); mark.add(flag); mark.visible = false;
   return { g, floor,
     water(at) {

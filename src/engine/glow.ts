@@ -10,22 +10,22 @@ const HALO = 0, POOL = 1, PANE = 2, BEAM = 3, STREAK = 4, flick = 'fract(sin(dot
 const NOISE = `float h(vec2 p) { return ${flick}; } float n(vec2 p) { vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }`;
 /** Light laid over the picture: it brightens and never burns out. */
 const SCREEN = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, toneMapped: false } as const;
-const VERTEX = `attribute vec4 tint; attribute vec3 axis; attribute vec2 corner, uv2, how; varying vec4 vTint; varying vec2 vUv; varying float vKind, vFar; uniform float uLevel, uOn; 
+const VERTEX = `attribute vec4 tint; attribute vec3 axis; attribute vec2 corner, uv2, how; varying vec4 vTint; varying vec2 vUv; varying float vKind, vFar, vCut; uniform float uLevel, uOn, uBright; uniform vec4 uSlice;
   #include <fog_pars_vertex>
-  void main() { vUv = uv2; vKind = how.x; vTint = tint; vTint.a *= smoothstep(how.y * .7, how.y * .7 + .3, uOn);
+  void main() { vUv = uv2; vKind = how.x; vTint = tint; vCut = 1.; vTint.a *= uBright * smoothstep(how.y * .7, how.y * .7 + .3, uOn);
     vec4 w = modelMatrix * vec4(position, 1.), mvPosition;
     if (how.x < .5) { mvPosition = viewMatrix * w; float far = -mvPosition.z, grow = max(1., far * .0045 / abs(corner.x)); vTint.a /= sqrt(grow); mvPosition.xy += corner * grow; mvPosition.xyz *= 1. - min(.5, abs(corner.x) * .5 / max(far, .1)); }
     else if (how.x > 3.5) { vec2 d = cameraPosition.xz - w.xz; float dist = length(d), up = max(w.y - uLevel, .2), eye = max(cameraPosition.y - uLevel, .5), t = dist * up / (up + eye); d /= max(dist, .01);
-      float at = mix(t * .3, min(t + .62 * (dist - t), t * 3.4 + 5.), uv2.y); w.xz += d * at + vec2(-d.y, d.x) * corner.x * (.55 + .9 * uv2.y) * (1. + dist * .004); w.y = uLevel + .09; vFar = at; vTint.a *= step(uLevel + .1, position.y + modelMatrix[3].y); mvPosition = viewMatrix * w; }
+      float at = mix(t * .3, min(t + .62 * (dist - t), t * 3.4 + 5.), uv2.y); w.xz += d * at + vec2(-d.y, d.x) * corner.x * (.55 + .9 * uv2.y) * (1. + dist * .004); w.y = uLevel + .09; vFar = at; vCut = dot(uSlice, vec4(w.xyz, 1.)); vTint.a *= step(uLevel + .1, position.y + modelMatrix[3].y); mvPosition = viewMatrix * w; }
     else if (how.x > 2.5) { vec3 a = normalize(mat3(modelMatrix) * axis), s = normalize(cross(a, cameraPosition - w.xyz)); w.xyz += s * corner.x; mvPosition = viewMatrix * w; float along = abs(dot(a, normalize(cameraPosition - w.xyz))); vTint.a *= 1. - .8 * along * along; }
     else mvPosition = viewMatrix * w;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
   }`;
-const FRAGMENT = `varying vec4 vTint; varying vec2 vUv; varying float vKind, vFar; uniform float uTime;
+const FRAGMENT = `varying vec4 vTint; varying vec2 vUv; varying float vKind, vFar, vCut; uniform float uTime;
   #include <fog_pars_fragment>
   ${NOISE}
-  void main() { float r = length(vUv), a; vec3 c = vTint.rgb;
+  void main() { if (vCut < 0.) discard; float r = length(vUv), a; vec3 c = vTint.rgb;
     if (vKind < .5) { float m = max(0., 1. - r); a = .62 * m * m * m + .16 * m; float core = smoothstep(.17, .05, r); a = max(a, core); c = mix(c, vec3(1.), core * .75); }
     else if (vKind < 1.5) { float m = max(0., 1. - r * r); a = m * m * .5; }
     else if (vKind < 2.5) { a = .82 + .18 * vUv.y; }
@@ -37,7 +37,7 @@ const FRAGMENT = `varying vec4 vTint; varying vec2 vUv; varying float vKind, vFa
     #endif
     gl_FragColor = vec4(c * clamp(a * vTint.a, 0., 1.), 1.); }`;
 
-export interface Lit { mesh: T.Mesh; /** How brightly it's lit, 0 to 1. land.dark brings lamps on at dusk, a few at a time. At 0 it isn't drawn. */ level(n: number): void }
+export interface Lit { mesh: T.Mesh; /** How many are on, 0 to 1. land.dark brings lamps on at dusk, a few at a time. At 0 nothing is drawn. bright: how strong those are, 0 to 1, for a light that pulses or fades. */ level(n: number, bright?: number): void }
 export class Glow {
   private pos: number[] = []; private tint: number[] = []; private corner: number[] = []; private uv: number[] = []; private how: number[] = []; private axis: number[] = []; private index: number[] = []; private rnd = randomSequence(29); private c = new T.Color();
   /** The next things come on at this point in the dusk: 0 first, 1 last. Leave it out for a little of each. */
@@ -62,9 +62,9 @@ export class Glow {
   make(parent: T.Object3D): Lit {
     const g = new T.BufferGeometry(), put = (name: string, a: number[], n: number) => g.setAttribute(name, new T.Float32BufferAttribute(a, n)); put('position', this.pos, 3); put('tint', this.tint, 4); put('corner', this.corner, 2); put('uv2', this.uv, 2); put('how', this.how, 2); put('axis', this.axis, 3); g.setIndex(this.index);
     this.pos = []; this.tint = []; this.corner = []; this.uv = []; this.how = []; this.axis = []; this.index = [];
-    const on = { value: 1 }, m = new T.Mesh(g, new T.ShaderMaterial({ ...SCREEN, side: T.DoubleSide, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), uOn: on, uTime: weather.time, uLevel: weather.level }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
+    const on = { value: 1 }, strong = { value: 1 }, m = new T.Mesh(g, new T.ShaderMaterial({ ...SCREEN, side: T.DoubleSide, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), uOn: on, uBright: strong, uTime: weather.time, uLevel: weather.level, uSlice: weather.slice }, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
     m.frustumCulled = false; m.renderOrder = 3; parent.add(m);
-    return { mesh: m, level(n) { on.value = n; m.visible = n > .001; } };
+    return { mesh: m, level(n, bright = 1) { on.value = n; strong.value = bright; m.visible = n > .001 && bright > .001; } };
   }
 }
 
@@ -91,11 +91,11 @@ export function festoon(p: Parts, g: Glow, a: XYZ, b: XYZ, n = 12, sag = .8, col
   for (let i = 1; i <= n; i++) { const now = at(i / n); p.tube(C.black, old, now, .015, .015, 3); old = now; }
   for (let i = 0; i < n; i++) { const [x, y, z] = at((i + .5) / n), c = colours[i % colours.length]; p.tube(C.black, [x, y, z], [x, y - .08, z], .03, .03, 4); g.halo(c, [x, y - .16, z], .5, .95); } g.wake = was;
 }
-/** Two headlights, two tail lights and the road lit in front. For anything that faces +x: how far to its front and back, how high and how far apart. */
+/** Two headlights, two tail lights and the road lit in front. Its level is how bright they are. For anything that faces +x: how far to its front and back, how high and how far apart. */
 export function headlights(vehicle: T.Object3D, front = 2.5, back = -2.48, y = .82, half = .62): Lit {
   const g = new Glow(); g.wake = 0;
   for (const z of [-half, half]) g.halo(LAMP.head, [front + .04, y, z], .75, 1).halo(LAMP.tail, [back - .04, y, z], .42, .9).beam(LAMP.head, [front, y, z], [front + 11, y - .55, z * 1.8], 1.7, .5);
-  g.pool(LAMP.head, [front + 6.5, .07, 0], 12, 4.6, 0, .75).pool(LAMP.tail, [back - 1.2, .06, 0], 2.6, 2.4, 0, .5); return g.make(vehicle);
+  g.pool(LAMP.head, [front + 6.5, .07, 0], 12, 4.6, 0, .75).pool(LAMP.tail, [back - 1.2, .06, 0], 2.6, 2.4, 0, .5); const lit = g.make(vehicle); return { mesh: lit.mesh, level(n) { lit.level(1, n); } };
 }
 
 /** Real light on the work, with no shadows of its own. Two at most, three at a pinch: each one is worked out for every pixel of everything, lit or not. Build them with the place and turn them up and down after. */
@@ -151,12 +151,12 @@ export function skyline(scene: T.Scene, city: City): { level(n: number): void } 
   // Its light on the water, drawn out towards the camera and broken by the chop.
   const wp: number[] = [], wu: number[] = [], wi: number[] = []; for (let k = 0; k <= 64; k++) for (const v of [0, 1]) { wp.push(from[0] + dx * k / 64 - bx * 6, 0, from[1] + dz * k / 64 - bz * 6); wu.push(k / 64 * long, v, tops[k] / tall); } for (let k = 0; k < 64; k++) { const a = k * 2; wi.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
   const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('at', new T.Float32BufferAttribute(wu, 3)); wg.setIndex(wi);
-  const shine = new T.Mesh(wg, new T.ShaderMaterial({ ...SCREEN, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uOn: on, uTime: weather.time, uLevel: weather.level },
-    vertexShader: 'attribute vec3 at; varying vec3 vAt; varying float vOut; uniform float uLevel; void main() { vAt = at; vec3 p = position; vec2 d = cameraPosition.xz - p.xz; float far = length(d); vOut = at.y * min(far * .62, 60. + 260. * at.z); p.xz += d / far * vOut; p.y = uLevel + .1; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
-    fragmentShader: `varying vec3 vAt; varying float vOut; uniform float uOn, uTime; ${NOISE}
-      void main() { float u = vAt.x, v = vAt.y, i = floor(u / 3.2), k = h(vec2(i, 4.)), col = smoothstep(.0, .3, fract(u / 3.2)) * (1. - smoothstep(.7, 1., fract(u / 3.2))) * smoothstep(.25, .95, k);
+  const shine = new T.Mesh(wg, new T.ShaderMaterial({ ...SCREEN, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uOn: on, uTime: weather.time, uLevel: weather.level, uSlice: weather.slice },
+    vertexShader: 'attribute vec3 at; varying vec3 vAt; varying float vOut, vCut; uniform float uLevel; uniform vec4 uSlice; void main() { vAt = at; vec3 p = position; vec2 d = cameraPosition.xz - p.xz; float far = length(d); vOut = at.y * min(far * .62, 60. + 260. * at.z); p.xz += d / far * vOut; p.y = uLevel + .1; vCut = dot(uSlice, vec4(p, 1.)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: `varying vec3 vAt; varying float vOut, vCut; uniform float uOn, uTime; ${NOISE}
+      void main() { if (vCut < 0.) discard; float u = vAt.x, v = vAt.y, i = floor(u / 3.2), k = h(vec2(i, 4.)), col = smoothstep(.0, .3, fract(u / 3.2)) * (1. - smoothstep(.7, 1., fract(u / 3.2))) * smoothstep(.25, .95, k);
         float chop = n(vec2(u * .5, vOut * .9 - uTime * .8)) * .6 + n(vec2(u * 1.3, vOut * .33 + uTime * .5)) * .4, a = (.16 + .84 * col) * pow(max(0., 1. - v), 1.3) * smoothstep(.0, .03, v) * smoothstep(.34, .8, chop + .18 * (1. - v)) * (.45 + .9 * min(vAt.z, 1.)) * smoothstep(0., .08, vAt.z);
         gl_FragColor = vec4(mix(vec3(1., .72, .38), vec3(.78, .88, 1.), step(.66, h(vec2(i, 8.)))) * min(1., a * uOn * 1.7), 1.); }` }));
   shine.frustumCulled = false; shine.renderOrder = 2; scene.add(shine); const beacons = red.make(scene);
-  return { level(n) { on.value = n; shine.visible = n > .001; beacons.level(n * (.55 + .45 * Math.max(0, Math.sin(weather.time.value * 2.1)))); } };
+  return { level(n) { on.value = n; shine.visible = n > .001; const calm = weather.calm.value; beacons.level(n, calm ? .85 : .25 + .75 * Math.pow(.5 + .5 * Math.sin(weather.time.value * 2.1), 2)); } };
 }

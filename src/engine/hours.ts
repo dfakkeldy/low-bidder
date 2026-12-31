@@ -16,6 +16,8 @@ export interface Hour {
   k: number; low: T.Color; mid: T.Color; high: T.Color; cloud: T.Color; far: T.Color; key: T.Color; power: number; above: T.Color; below: T.Color; fill: number;
   /** What the water, foam and falling snow are worth against broad day, 0 to 1 a channel. */
   lit: T.Color; glint: T.Color; stars: number; sunset: number;
+  /** The glow about the sun itself, 0 to 1. It has gone by the time the sun is 4 degrees under. */
+  glow: number; warm: T.Color;
   /** Where the sun is, and where the light comes from: the sun, or after dark the moon. */
   sun: T.Vector3; from: T.Vector3; moon: T.Vector3; dark: number;
 }
@@ -40,7 +42,7 @@ export function shown(c: T.Color, exposure = .82) {
 /** turn: where the noon sun stands, in radians round from the camera's side. moon: the same for the moon. */
 export function hours(turn: number, moonTurn = turn - 1.15) {
   const c = () => new T.Color(), v = () => new T.Vector3(), place = (into: T.Vector3, up: number, round: number) => into.set(Math.cos(up) * Math.sin(round), Math.sin(up), Math.cos(up) * Math.cos(round));
-  const h: Hour = { k: 0, low: c(), mid: c(), high: c(), cloud: c(), far: c(), key: c(), power: 0, above: c(), below: c(), fill: 0, lit: c(), glint: c(), stars: 0, sunset: 0, sun: v(), from: v(), moon: place(v(), 34 * D, moonTurn), dark: 0 };
+  const h: Hour = { k: 0, low: c(), mid: c(), high: c(), cloud: c(), far: c(), key: c(), power: 0, above: c(), below: c(), fill: 0, lit: c(), glint: c(), stars: 0, sunset: 0, glow: 0, warm: c(), sun: v(), from: v(), moon: place(v(), 34 * D, moonTurn), dark: 0 };
   return (day: number, hour: number): Hour => {
     const up = sunHeight(day, hour), i = Math.max(0, LIST.findIndex((_, i) => i === LIST.length - 1 || up >= LIST[i + 1].up)), a = LIST[Math.min(i, LIST.length - 2)], b = LIST[Math.min(i, LIST.length - 2) + 1], t = T.MathUtils.clamp((a.up - up) / (a.up - b.up), 0, 1);
     for (const q of ['low', 'mid', 'high', 'far', 'cloud', 'key', 'above', 'below', 'lit'] as const) h[q].copy(a[q]).lerp(b[q], t);
@@ -48,6 +50,7 @@ export function hours(turn: number, moonTurn = turn - 1.15) {
     if (hour < NOON) { const pink = smooth(-9, -2, up) * (1 - smooth(4, 13, up)); h.low.lerp(ROSE, .45 * pink); h.far.lerp(ROSE, .5 * pink); h.mid.lerp(ROSE, .22 * pink); }        // A morning is pinker than an evening, right round the sky.
     h.stars = 1 - smooth(-13, -7, up); h.sunset = smooth(-13, -5, up) * (1 - smooth(5, 15, up));
     const round = turn - (hour - NOON) * 15 * D; place(h.sun, up * .86 * D, round);
+    h.warm.copy(h.key); h.glow = Math.min(1, h.power) * smooth(-4, 3, up);
     const moon = 2.5 * (1 - smooth(-11, -4.5, up));
     if (up > -4) { place(h.from, Math.max(up * .86, 7) * D, round); h.glint.copy(h.key).multiplyScalar(Math.min(1, h.power / 2.2)); } else { h.from.copy(h.moon); h.key.copy(MOON); h.power = moon; h.glint.copy(MOON).multiplyScalar(moon * .42); }
     return h;

@@ -25,7 +25,7 @@ function leaves(planes: T.Plane[] | null) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = hub.xyz + (transformed - hub.xyz) * smoothstep(0., .3, uLeaf * 1.6 - hub.w * .85 - .45 * fract(instanceMatrix[3].x * 7.13));'); };
   const mat = snowy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true, ...planes && { clippingPlanes: planes } })), snow = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => { patch(s); snow.call(mat, s, r); }; mat.customProgramCacheKey = () => 'leaves';
-  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depth.onBeforeCompile = patch; depth.customProgramCacheKey = () => 'leaves';
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depth.onBeforeCompile = patch; depth.customProgramCacheKey = () => 'leaves'; if (planes) mat.clipShadows = true;
   return { uLeaf, mat, depth };
 }
 /** One crown, a metre tall with its trunk. Each clump is lighter on top and darker beneath. */
@@ -71,7 +71,9 @@ function birch() {
   return { wood: wood.geometry(), crown: crown(tips, 1.12, 57) };
 }
 
-export interface Seasonal { /** Set the colours for a day of the year. It does nothing until the day changes. */ season(day: number, snow: number): void }
+/** How far out from its middle a thing goes, on the ground. */
+export const reach = (g: T.BufferGeometry) => { const p = g.getAttribute('position'); let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; };
+export interface Seasonal { /** Set the colours for a day of the year. It does nothing until the day changes. */ season(day: number): void }
 /** Maples and birches standing at these spots, `tall` metres high. white: the share that are birches. */
 export function hardwoods(parent: T.Object3D, spots: { at: XYZ; tall: number }[], white: number, planes: T.Plane[] | null, wooden: T.Material, shaded: (x: number, z: number) => boolean): Seasonal {
   const rnd = randomSequence(63), kinds: Record<Kind, typeof spots> = { maple: [], birch: [] }; for (const s of spots) kinds[rnd() < white ? 'birch' : 'maple'].push(s);
@@ -79,7 +81,7 @@ export function hardwoods(parent: T.Object3D, spots: { at: XYZ; tall: number }[]
   for (const kind of ['maple', 'birch'] as const) {
     const all = kinds[kind]; if (!all.length) continue;
     const shape = kind === 'maple' ? maple() : birch(), trunks = many(parent, shape.wood, all.length, wooden), crowns = many(parent, shape.crown, all.length, mat), early: number[] = [];
-    crowns.mesh.customDepthMaterial = depth;
+    crowns.mesh.customDepthMaterial = depth; crowns.mesh.userData.reach = trunks.mesh.userData.reach = reach(shape.crown);         // A slice takes a whole tree or none of it.
     all.forEach(({ at, tall }, i) => { const w = tall * (kind === 'maple' ? 1 + rnd() * .3 : .9 + rnd() * .25), rot: XYZ = [(rnd() - .5) * .08, rnd() * TAU, (rnd() - .5) * .08]; trunks.put(i, at, [w, tall, w], rot); crowns.put(i, at, [w, tall, w], rot, 0xffffff); early.push(rnd()); });
     trunks.done(); sets.push({ kind, crowns, early });
     // Only the trees within reach of the light's shadows are drawn a second time for it.
@@ -95,7 +97,7 @@ export function hardwoods(parent: T.Object3D, spots: { at: XYZ; tall: number }[]
 }
 
 const MARSH = { young: [0x7f9c45, 0x8ea74d, 0x6f9040], ripe: [0x9aa04c, 0xa9a552, 0x87964a], fall: [0xb4602a, 0xd39c3a, 0xc27a30, 0xe0b04a, 0x9c4d2a], dead: [0xb9a274, 0xa99064, 0xc7b387] };
-/** Cordgrass at these spots: green in summer, rust and gold in October, straw in winter, lying low under snow. */
+/** Cordgrass at these spots: green in summer, rust and gold in October, straw in winter, and pressed down as the snow gets deep. */
 export function cordgrass(parent: T.Object3D, spots: { at: XYZ; tall: number; patch: number }[], planes: T.Plane[] | null): Seasonal {
   const pos: number[] = [], norm: number[] = [], col: number[] = [], rnd = randomSequence(71), n = new T.Vector3();
   for (let k = 0; k < 8; k++) {
@@ -104,14 +106,14 @@ export function cordgrass(parent: T.Object3D, spots: { at: XYZ; tall: number; pa
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   const mat = snowy(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide, ...planes && { clippingPlanes: planes } })), snow = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => { s.uniforms.uTime = weather.time; s.uniforms.uStorm = weather.storm;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uStorm;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec2 at = instanceMatrix[3].xz; float bend = position.y * position.y * (.05 + .3 * uStorm); transformed.xz += bend * vec2(1. + sin(uTime * 1.3 + at.x * .22 + at.y * .13), .6 * sin(uTime * 1.7 + at.y * .3)); }');
+  mat.onBeforeCompile = (s, r) => { s.uniforms.uTime = weather.time; s.uniforms.uStorm = weather.storm; s.uniforms.uCalm = weather.calm;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uStorm, uSnow, uCalm;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec2 at = instanceMatrix[3].xz; float bend = position.y * position.y * (.05 + .3 * uStorm); transformed.xz += bend * vec2(1. + (1. - uCalm) * sin(uTime * 1.3 + at.x * .22 + at.y * .13), .6 * (1. - uCalm) * sin(uTime * 1.7 + at.y * .3));\n    transformed.y *= 1. - .62 * uSnow; transformed.xz *= 1. + .45 * uSnow * position.y; }');
     // Both sides of a blade take the light the same way, or a marsh sparkles as you turn round it.
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal *= faceDirection;'); snow.call(mat, s, r); };
   mat.customProgramCacheKey = () => 'cordgrass';
   const grass = many(parent, g, spots.length, mat, false), put = randomSequence(5); let was = -1;
-  const stand = (low: number) => { const r = put; spots.forEach(({ at, tall }, i) => { const s = tall * (.8 + r() * .5); grass.put(i, at, [s, tall * low * (.8 + r() * .4), s], [(r() - .5) * .2, r() * TAU, (r() - .5) * .2]); }); grass.done(); };
-  stand(1);
+  // The colour here is only so that its shader is made once, with room for one.
+  spots.forEach(({ at, tall }, i) => { const s = tall * (.8 + put() * .5); grass.put(i, at, [s, tall * (.8 + put() * .4), s], [(put() - .5) * .2, put() * TAU, (put() - .5) * .2], 0xffffff); }); grass.done();
   return { season(day) {
     const d = Math.floor(day); if (d === was) return; was = d; const ripe = smooth(190, 235, d), fall = smooth(252, 284, d), dead = Math.max(smooth(305, 345, d), 1 - smooth(120, 158, d));
     spots.forEach(({ patch }, i) => { const j = Math.floor(patch * 4.99), f = MARSH.fall[(j + (i % 5 === 0 ? 1 : 0)) % 5]; a.setHex(MARSH.young[i % 3]).lerp(b.setHex(MARSH.ripe[i % 3]), ripe).lerp(b.setHex(f), fall).lerp(b.setHex(MARSH.dead[i % 3]), dead); grass.mesh.setColorAt(i, a); });

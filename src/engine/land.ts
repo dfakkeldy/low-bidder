@@ -2,7 +2,7 @@ import * as T from 'three';
 import { C, Parts, flat, group, many, pebble, randomSequence, snowy, weather, type XYZ } from './art.ts';
 import { Glow, LAMP, type Lit } from './glow.ts';
 import { hours, shown } from './hours.ts';
-import { cordgrass, hardwoods, type Seasonal } from './woods.ts';
+import { cordgrass, hardwoods, reach, type Seasonal } from './woods.ts';
 
 // The country round a job: ground, water, trees, houses, boats, sky and weather, all drawn from a LandMap.
 // x and z are metres on the ground and y is up, with the job itself at the middle and 0 at high water. Keep a brook's water near 0 at the
@@ -224,10 +224,10 @@ function growth(parent: T.Object3D, map: LandMap, { height, inland, roadAway }: 
   return { tufts: grass.mesh, seasons };
 }
 
-function village(parent: T.Object3D, map: LandMap, { height }: Terrain) {
-  const p = new Parts();
+function village(parent: T.Object3D, map: LandMap, { height }: Terrain, planes: T.Plane[] | null) {
+  const p = new Parts(), houses: T.Group[] = [];
   const house = (x: number, z: number, yaw: number, wall: number, roof: number, w = 7, d = 9) => {
-    const g = group(parent, x, height(x, z), z); g.rotation.y = yaw; const h = 3.4;
+    const g = group(parent, x, height(x, z), z); g.rotation.y = yaw; g.userData.reach = Math.hypot(w, d) / 2 + .5; houses.push(g); const h = 3.4;
     p.box(0x8d8d88, [0, .1, 0], [w + .1, .8, d + .1]).box(wall, [0, .5 + h / 2, 0], [w, h, d]);
     for (const s of [-1, 1]) p.quad(roof, ...(s > 0 ? [[w / 2 + .3, h + .35, d / 2 + .3], [w / 2 + .3, h + .35, -d / 2 - .3], [0, h + 3.1, -d / 2 - .3], [0, h + 3.1, d / 2 + .3]] : [[-w / 2 - .3, h + .35, -d / 2 - .3], [-w / 2 - .3, h + .35, d / 2 + .3], [0, h + 3.1, d / 2 + .3], [0, h + 3.1, -d / 2 - .3]]) as [XYZ, XYZ, XYZ, XYZ]);
     p.tri(wall, [-w / 2, h + .5, d / 2], [w / 2, h + .5, d / 2], [0, h + 3, d / 2]).tri(wall, [w / 2, h + .5, -d / 2], [-w / 2, h + .5, -d / 2], [0, h + 3, -d / 2]);
@@ -240,34 +240,35 @@ function village(parent: T.Object3D, map: LandMap, { height }: Terrain) {
     const line: XYZ[] = []; for (const [x, z] of row) { const y = height(x, z); p.tube(0x6e5a45, [x, y - .3, z], [x, y + 9, z], .14, .11, 6).box(0x6e5a45, [x, y + 8.4, z], [.12, .12, 1.8]); line.push([x, y + 8.5, z + .7]); }
     for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; let was = a; for (let k = 1; k <= 8; k++) { const u = k / 8, q: XYZ = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 5.2 * u * (1 - u), a[2] + (b[2] - a[2]) * u]; p.tube(C.black, was, q, .025, .025, 4); was = q; } }
   }
-  p.make(parent);
+  if (planes) { const m = new T.Mesh(p.geometry(), snowy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .86, clippingPlanes: planes, clipShadows: true }))); m.castShadow = m.receiveShadow = true; parent.add(m); } else p.make(parent);
   const boats: T.Group[] = [];
   for (const [x, z, yaw, hull] of map.boats) {
-    const g = group(parent, x, 0, z); g.rotation.y = yaw;
+    const g = group(parent, x, 0, z); g.rotation.y = yaw; g.userData.reach = 5.2;
     p.box(hull, [-.6, .5, 0], [7.2, 1.1, 2.7]).tri(hull, [3, 1.05, 1.35], [3, -.05, 1.2], [5, 1.45, 0]).tri(hull, [3, -.05, -1.2], [3, 1.05, -1.35], [5, 1.45, 0]).tri(C.white, [3, 1.05, -1.35], [3, 1.05, 1.35], [5, 1.45, 0]).tri(hull, [3, -.05, 1.2], [3, -.05, -1.2], [5, 1.45, 0])
       .box(C.white, [1.2, 1.75, 0], [2.4, 1.5, 2]).box(C.glass, [1.2, 2, 0], [2.44, .55, 2.04]).box(0xd9d5c8, [1.1, 2.55, 0], [2.8, .12, 2.3]).box(0xcfc6b0, [-2, 1.07, 0], [4.2, .06, 2.4]).tube(C.steel, [.8, 2.6, 0], [.8, 4.6, 0], .05).box(C.yellow, [-3.2, 1.35, .5], [.9, .6, .8]);
     p.make(g); boats.push(g);
   }
-  return boats;
+  return { boats, houses };
 }
 
 // The sky after dark, for a map with hours. The warm part of a sunset hugs the horizon and gathers about the sun. The moon and stars go behind the clouds.
-const EDGE = `vec3 edge(){ vec2 a = normalize(v.xz+1e-5), b = normalize(sun.xz+1e-5); float near = dot(a,b)*.5+.5; return mix(low, far, (1.-near*near*near)*step(.001,sunset+stars)); }
+const EDGE = `vec3 edge(){ vec2 a = normalize(v.xz+1e-5), b = normalize(sun.xz+1e-5); float near = dot(a,b)*.5+.5; return mix(low, far, (1.-near*near*near)*min(1.,(sunset+stars)*4.)); }
       `, NIGHT = `
         { vec3 d = normalize(v); float near = max(dot(normalize(v.xz+1e-5), normalize(sun.xz+1e-5)), 0.); c = mix(c, low, sunset*.75*pow(near,3.)*(1.-smoothstep(.0,.34,y)));
           if (stars > .01) { vec2 q = vec2(atan(d.z,d.x)*38.*max(.25,sqrt(1.-d.y*d.y)), asin(d.y)*38.), i = floor(q), f = fract(q)-.5; float s = h(i), r = length(f-vec2(h(i+7.)-.5,h(i+19.)-.5)*.6);
-            c += vec3(.8,.88,1.)*stars*step(.86,s)*smoothstep(.085*(.5+4.*(s-.86)), .0, r)*(.35+4.6*(s-.86))*(.8+.2*sin(uTime*1.7+s*400.))*smoothstep(.02,.16,d.y);
+            c += vec3(.8,.88,1.)*stars*step(.86,s)*smoothstep(.085*(.5+4.*(s-.86)), .0, r)*(.35+4.6*(s-.86))*(.8+.2*(1.-uCalm)*sin(uTime*1.7+s*400.))*smoothstep(.02,.16,d.y);
             float m = dot(d,normalize(moon)); c += vec3(.55,.68,.95)*stars*(.16*pow(max(m,0.),60.)+.10*pow(max(m,0.),9.)); c = mix(c, vec3(1.5,1.52,1.45)*(1.-.22*smoothstep(.35,.7,n(d.xy*70.))), stars*smoothstep(.99962,.99972,m)); } }`;
 
-/** Lights in the windows of the houses, and a riding light on each boat. */
-function home(parent: T.Object3D, map: LandMap, { height }: Terrain, boats: T.Group[]): Lit[] {
-  const g = new Glow(), r = randomSequence(83), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
-  for (const [x, z, yaw, , , w = 7, d = 9] of map.houses) {
+/** Lights in the windows of the houses, and a riding light on each boat. They share a draw, unless a slice may take some of the houses away. */
+function home(parent: T.Object3D, map: LandMap, { height }: Terrain, boats: T.Group[], houses: T.Group[]): Lit[] {
+  const g = new Glow(), r = randomSequence(83), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), out: Lit[] = [];
+  map.houses.forEach(([x, z, yaw, , , w = 7, d = 9], i) => {
     const y = height(x, z), colour = [LAMP.window, 0xffb052, 0xffd58c][Math.floor(r() * 3)];
-    const lit = (a: number, b: number, turn: number, wide: number, high: number) => { if (r() > .74) return; v.set(a, 2.4, b).applyAxisAngle(up, yaw); const at: XYZ = [x + v.x, y + v.y, z + v.z]; g.wake = .05 + r() * .5; g.pane(r() < .07 ? 0x9cc3ff : colour, at, wide, high, yaw + turn).halo(colour, at, 1.6, .42); };
+    const lit = (a: number, b: number, turn: number, wide: number, high: number) => { if (r() > .74) return; v.set(a, 2.4, b); if (!map.sliced) { v.applyAxisAngle(up, yaw); v.x += x; v.y += y; v.z += z; } const at: XYZ = [v.x, v.y, v.z]; g.wake = .05 + r() * .5; g.pane(r() < .07 ? 0x9cc3ff : colour, at, wide, high, map.sliced ? turn : yaw + turn).halo(colour, at, 1.6, .42); };
     for (const s of [1, -1]) { lit(-1.8, s * (d / 2 + .1), s > 0 ? 0 : Math.PI, 1, 1.2); for (const b of [-2.4, 1.6]) lit(s * (w / 2 + .1), b, s * Math.PI / 2, 1, 1.2); }
-  }
-  g.wake = null; const out = map.houses.length ? [g.make(parent)] : [];
+    if (map.sliced) out.push(g.make(houses[i]));
+  });
+  if (!map.sliced && map.houses.length) out.push(g.make(parent));
   for (const b of boats) { g.wake = .25 + r() * .3; out.push(g.lamp(LAMP.white, [.8, 4.7, 0], 1.1, .9).make(b)); }
   return out;
 }
@@ -281,7 +282,8 @@ export interface Land extends Terrain {
   hour(h: number | null): void;
   /** How dark it is, 0 to 1, by the last sky(). Lamps go by this. */
   readonly dark: number;
-  /** For a map that's `sliced`: hide the ground, water and growth on the camera's side of a line, so a cut can stand there. at and yaw are the cut's own. null puts it all back. */
+  /** For a map that's `sliced`: hide everything in the map on the camera's side of a line, so a cut can stand there. A tree, stone, house or boat that stands across
+   *  the line goes too, whole. at and yaw are the cut's own. null puts it all back. */
   slice(at: XZ | null, yaw?: number): void;
   /** false: take the whole country away and leave the sky, as a plain backdrop for a model. */
   show(on: boolean): void;
@@ -292,16 +294,19 @@ export interface Land extends Terrain {
 }
 export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
   const top = map.water?.top ?? (() => 0), light: Light = { sky: new T.Color(0xbfd9e2), sun: new T.Vector3(-.4, .6, .5) };
-  const plane = map.sliced ? new T.Plane(new T.Vector3(0, 0, -1), 1e6) : null, planes = plane && [plane]; flat.clippingPlanes = planes; if (plane) scene.userData.sliced = true; const first = scene.children.length;
+  const plane = map.sliced ? new T.Plane(new T.Vector3(0, 0, -1), 1e6) : null, planes = plane && [plane]; flat.clippingPlanes = planes; flat.clipShadows = !!planes; if (plane) scene.userData.sliced = true; const first = scene.children.length;
   ground(scene, map, lie, top, planes, light.sky); const sea = water(scene, map, lie, top, light, planes), { tufts, seasons } = growth(scene, map, lie, top, planes);
-  const boats = village(scene, map, lie), homes = map.hours ? home(scene, map, lie, boats) : []; let level = 0, clock: number | null = null, dusk = 0;
+  const { boats, houses } = village(scene, map, lie, planes), homes = map.hours ? home(scene, map, lie, boats, houses) : []; let level = 0, clock: number | null = null, dusk = 0;
   const country = scene.children.slice(first); let there = true;
+  // What a slice has to take away whole. Each keeps its own size, to come back to.
+  const crowd = plane ? country.filter(o => o instanceof T.InstancedMesh).map(m => ({ m, was: m.instanceMatrix.array.slice(), out: m.userData.reach ?? reach(m.geometry) as number })) : [], from = new T.Vector3();
+  const thin = (on: T.Plane) => { for (const { m, was, out } of crowd) { const a = m.instanceMatrix.array; for (let k = 0; k < was.length; k += 16) { const keep = on.distanceToPoint(from.set(was[k + 12], was[k + 13], was[k + 14])) > out * Math.max(Math.hypot(was[k], was[k + 1], was[k + 2]), Math.hypot(was[k + 8], was[k + 9], was[k + 10])); for (let i = 0; i < 11; i++) a[k + i] = keep ? was[k + i] : 0; } m.instanceMatrix.needsUpdate = true; } };
   const beds = map.water?.range ? map.boats.map(([x, z]) => lie.height(x, z) + .1) : null, byHour = map.hours ? hours(map.sun.turn ?? -.72, map.sun.moon) : null;
   // ---------------------------------------------------------------- sky and light
   const dome = new T.Mesh(new T.SphereGeometry(480, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { low: { value: new T.Color() }, mid: { value: new T.Color() }, high: { value: new T.Color() }, sun: { value: light.sun }, glow: { value: new T.Color() }, uTime: weather.time, uStorm: weather.storm, ...byHour ? { far: { value: new T.Color() }, cloud: { value: new T.Color() }, gloom: { value: new T.Color() }, moon: { value: new T.Vector3() }, stars: { value: 0 }, sunset: { value: 0 } } : {} },
+    uniforms: { low: { value: new T.Color() }, mid: { value: new T.Color() }, high: { value: new T.Color() }, sun: { value: light.sun }, glow: { value: new T.Color() }, uTime: weather.time, uStorm: weather.storm, ...byHour ? { far: { value: new T.Color() }, cloud: { value: new T.Color() }, gloom: { value: new T.Color() }, moon: { value: new T.Vector3() }, stars: { value: 0 }, sunset: { value: 0 }, uCalm: weather.calm } : {} },
     vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `${byHour ? 'uniform vec3 far, cloud, gloom, moon; uniform float stars, sunset; ' : ''}varying vec3 v; uniform vec3 low, mid, high, sun, glow; uniform float uTime, uStorm;
+    fragmentShader: `${byHour ? 'uniform vec3 far, cloud, gloom, moon; uniform float stars, sunset, uCalm; ' : ''}varying vec3 v; uniform vec3 low, mid, high, sun, glow; uniform float uTime, uStorm;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } float n(vec2 p) { vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       ${byHour ? EDGE : ''}void main(){ float y = max(v.y,0.); vec3 c = mix(${byHour ? 'edge()' : 'low'}, mid, smoothstep(0.,.16,y)); c = mix(c, high, smoothstep(.12,.7,y));${byHour ? NIGHT : ''}
         vec2 p = v.xz/(y+.12)*1.4+uTime*.008*(1.+4.*uStorm); float k = n(p)*.5+n(p*2.1)*.3+n(p*4.3)*.2; c = mix(c, mix(${byHour ? 'cloud,gloom' : 'vec3(1.,.985,.96),vec3(.38,.42,.46)'},uStorm), smoothstep(.52-.35*uStorm,.82,k)*smoothstep(.02,.2,y)*(.62+.3*uStorm));
@@ -326,14 +331,15 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
     fragmentShader: `${byHour ? 'uniform vec3 uDim; ' : ''}varying float a; void main(){ float d = length(gl_PointCoord-.5); gl_FragColor = vec4(vec3(.97)${byHour ? '*uDim' : ''},smoothstep(.5,.15,d)*a*.8); }` }));
   specks.frustumCulled = false; scene.add(specks);
   const white = new T.Color(1, 1, 1), DAYGLINT = new T.Color(1, .93, .78), FILL = [fill.color.clone(), fill.groundColor.clone()];
+  const tint = new T.Color(), spark = new T.Color(), side = new T.Color(), some = new T.Color();        // Lent out by sky(), which makes nothing new of its own.
 
   const day = { low: new T.Color(0xdfe6da), mid: new T.Color(0x9cc6db), high: new T.Color(0x3f7fae), sun: new T.Color(0xfff0d8) }, late = { low: new T.Color(0xf0dcc0), mid: new T.Color(0x9fbccb), high: new T.Color(0x4a7596), sun: new T.Color(0xffdcae) }, cold = { low: new T.Color(0xe3e6e6), mid: new T.Color(0xb6c6cf), high: new T.Color(0x7590a3), sun: new T.Color(0xffe6cc) }, grey = new T.Color(0x77848a), dark = new T.Color(0x55636b);
-  const lit = (c: T.Color, by: T.Color | undefined) => by ? c.multiply(by) : c;
   return { ...lie, tide(y) { level = y; weather.level.value = y; sea.move(y); },
     surface(x, z) { return Math.max(lie.height(x, z), level + top(x, z)); },
     hour(h) { if (!byHour) throw new Error('hour() needs `hours: true` in the LandMap'); clock = h; },
     get dark() { return dusk; },
-    slice(at, yaw = 0) { if (!plane) throw new Error('slice() needs `sliced: true` in the LandMap'); plane.normal.set(-Math.sin(yaw), 0, -Math.cos(yaw)); plane.constant = at ? -(plane.normal.x * at[0] + plane.normal.z * at[1]) : 1e6; for (const o of country) if (o instanceof T.Group) o.visible = plane.distanceToPoint(o.position) > 0; },
+    slice(at, yaw = 0) { if (!plane) throw new Error('slice() needs `sliced: true` in the LandMap'); const nx = -Math.sin(yaw), nz = -Math.cos(yaw), c = at ? -(nx * at[0] + nz * at[1]) : 1e6; if (plane.constant === c && (!at || plane.normal.x === nx && plane.normal.z === nz)) return;
+      plane.normal.set(nx, 0, nz); plane.constant = c; weather.slice.value.set(nx, 0, nz, c); thin(plane); for (const o of country) if (o instanceof T.Group) o.visible = plane.distanceToPoint(o.position) > o.userData.reach; },
     show(on) { if (on === there) return; there = on; for (const o of country) o.traverse(q => { if (on) q.layers.enable(0); else q.layers.disable(0); }); },
     weather(snow, storm, ease) { weather.snow.value = snow; weather.storm.value += ((storm > 0 ? Math.min(1, storm * 3) : 0) - weather.storm.value) * ease(1.6); tufts.visible = snow < .25; },
     sky(time, dayOfYear, at, pixels) {
@@ -346,24 +352,24 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
       light.sun.set(Math.cos(up) * Math.sin(turn), Math.sin(up), Math.cos(up) * Math.cos(turn));
       sun.position.copy(sun.target.position).addScaledVector(light.sun, 100); sun.intensity = 3.1 * (1 - storm * .8) * (1 - snow * .3); fill.intensity = 1.45 + snow * .25 - storm * .5;
       if (byHour) {
-        const h = byHour(d, clock ?? 12.75), k = clock === null ? 0 : h.k, u = sky as Record<string, T.IUniform>; dusk = clock === null ? 0 : h.dark; for (const l of homes) l.level(Math.max(dusk, storm * .45)); const now = k > 0 ? h : null, shade = now && storm > 0 ? white.clone().lerp(now.lit, k) : undefined;
+        const h = byHour(d, clock ?? 12.75), k = clock === null ? 0 : h.k, u = sky as Record<string, T.IUniform>; dusk = clock === null ? 0 : h.dark; for (const l of homes) l.level(Math.max(dusk, storm * .45)); const now = k > 0 ? h : null; tint.copy(white); if (now) tint.lerp(now.lit, k);
         u.cloud.value.setRGB(1, .985, .96); u.gloom.value.setRGB(.38, .42, .46); u.stars.value = u.sunset.value = 0; u.sun.value = clock === null ? light.sun : h.sun;
         if (now) {
-          for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(now[q], k * (1 - storm * .5)); if (shade) for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(lit(new T.Color(0x77848a), shade), storm * .7);
-          sky.glow.value.copy(now.key).multiplyScalar(.45 * Math.min(1, now.power) * (now.from === now.moon ? 0 : 1)).multiplyScalar(now.stars > .5 ? 0 : 1); u.cloud.value.lerp(now.cloud, k); u.gloom.value.multiply(white.clone().lerp(now.lit, k)); u.stars.value = now.stars * (1 - storm); u.sunset.value = now.sunset * (1 - storm * .8); u.far.value.copy(sky.low.value).lerp(now.far, k); u.moon.value.copy(now.moon);
+          for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(now[q], k * (1 - storm * .5)); if (storm > 0) for (const q of ['low', 'mid', 'high'] as const) sky[q].value.lerp(some.copy(grey).multiply(tint), storm * .7);
+          sky.glow.value.lerp(some.copy(now.warm).multiplyScalar(.45 * now.glow), k); u.cloud.value.lerp(now.cloud, k); u.gloom.value.multiply(tint); u.stars.value = now.stars * (1 - storm); u.sunset.value = now.sunset * (1 - storm * .8); u.far.value.copy(sky.low.value).lerp(now.far, k); u.moon.value.copy(now.moon);
           sun.color.lerp(now.key, k); sun.intensity += (now.power * (1 - storm * .7) - sun.intensity) * k;
         }
         if (clock !== null) light.sun.copy(h.from);        // All day, not only at dusk, or the shadows would jump when dusk began.
         fill.color.copy(FILL[0]); fill.groundColor.copy(FILL[1]); if (now) { fill.color.lerp(now.above, k); fill.groundColor.lerp(now.below, k); fill.intensity += (now.fill + snow * .15 - storm * .2 - fill.intensity) * k; }
-        const wet = now ? white.clone().lerp(now.lit, k) : white; sea.light(wet, now ? DAYGLINT.clone().lerp(now.glint, k) : DAYGLINT); (look as Record<string, T.IUniform>).uDim.value.copy(wet).lerp(white, .25);
+        spark.copy(DAYGLINT); if (now) spark.lerp(now.glint, k); sea.light(tint, spark); (look as Record<string, T.IUniform>).uDim.value.copy(tint).lerp(white, .25);
         sun.position.copy(sun.target.position).addScaledVector(light.sun, 100);
       }
       fog.color.copy(sky.low.value).lerp(sky.mid.value, .45); fog.near = 90 - 60 * storm - 25 * snow; fog.far = 430 - 200 * storm - 90 * snow; light.sky.copy(sky.mid.value).lerp(sky.low.value, .4);
       if (byHour && sky.sunset.value + sky.stars.value > 0) {        // Out at the horizon the sea fades into the sky behind it, which is warm towards the sun and cool across from it.
-        const x = map.sun.at[0] - at.x, z = map.sun.at[2] - at.z, s = sky.sun.value as T.Vector3, near = (x * s.x + z * s.z) / (Math.hypot(x, z) * Math.hypot(s.x, s.z) || 1) * .5 + .5, side = sky.far.value.clone().lerp(sky.low.value, near * near * near);
-        const k = Math.min(1, sky.sunset.value + sky.stars.value); fog.color.lerp(shown(side.clone().lerp(sky.mid.value, .06)), k); light.sky.lerp(side.lerp(sky.mid.value, .55), k);
+        const x = map.sun.at[0] - at.x, z = map.sun.at[2] - at.z, s = sky.sun.value as T.Vector3, near = (x * s.x + z * s.z) / (Math.hypot(x, z) * Math.hypot(s.x, s.z) || 1) * .5 + .5; side.copy(sky.far.value).lerp(sky.low.value, near * near * near);
+        const k = Math.min(1, sky.sunset.value + sky.stars.value); fog.color.lerp(shown(some.copy(side).lerp(sky.mid.value, .06)), k); light.sky.lerp(side.lerp(sky.mid.value, .55), k);
       }
-      for (const s of seasons) s.season(d, snow);
+      for (const s of seasons) s.season(d);
       boats.forEach((b, i) => { b.position.y = level + .06 * Math.sin(time * 1.1 + i * 2) * (1 + storm * 3); b.rotation.x = .025 * Math.sin(time * .9 + i) * (1 + storm * 4);
         if (beds && b.position.y < beds[i] + .4) { const sat = smooth(beds[i] + .4, beds[i] - .2, b.position.y); b.position.y = Math.max(b.position.y, beds[i]); b.rotation.x += ((i % 2 ? -.17 : .17) - b.rotation.x) * sat; } });
       specks.visible = snow > .15 || storm > .05; look.uAt.value.copy(at); look.uSize.value = pixels;

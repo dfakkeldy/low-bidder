@@ -59,7 +59,7 @@ export class World {
 
   /** Clear the last job away and build this one's picture. */
   load(job: Job<any>, _s: Sim) {
-    this.clear(); const scene = this.scene = new T.Scene(); weather.snow.value = weather.storm.value = weather.level.value = 0; hush();
+    this.clear(); const scene = this.scene = new T.Scene(); weather.snow.value = weather.storm.value = weather.level.value = 0; weather.slice.value.set(0, 0, 0, 1); hush();
     this.place = job.place({ scene, shake: n => { this.jolt = Math.max(this.jolt, n); }, burst: (...a) => this.burst(...a) });
     const N = 90; this.spray = { mesh: many(scene, pebble, N, new T.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }), false), v: [], p: [], life: Array(N).fill(0) }; for (let i = 0; i < N; i++) { this.spray.v.push(new T.Vector3()); this.spray.p.push(new T.Vector3()); }
     this.view = shot(0, 3, 0, 24, 12, 70, 20); this.turn = { yaw: 0, pitch: 0, zoom: 1 }; this.key = ''; this.jolt = 0;
@@ -70,7 +70,7 @@ export class World {
     const done = new Set<{ dispose(): void }>(), drop = (x: { dispose(): void }) => { if (!done.has(x)) { done.add(x); x.dispose(); } };
     this.scene.traverse(o => {
       if (o instanceof T.InstancedMesh || o instanceof T.Light) drop(o);
-      const { geometry, material } = o as T.Mesh; if (geometry) drop(geometry);
+      const { geometry, material, customDepthMaterial } = o as T.Mesh; if (geometry) drop(geometry); if (customDepthMaterial) drop(customDepthMaterial);
       for (const m of material ? [material].flat() : []) { for (const v of Object.values(m)) if (v instanceof T.Texture) drop(v); drop(m); }
     });
     this.renderer.renderLists.dispose();
@@ -92,7 +92,7 @@ export class World {
   draw(s: Sim, dt: number, box: Layout) {
     const place = this.place; if (!place) return;
     this.box = box; const time = s.clock, r = this.renderer, tall = box.h > box.w, slide = (rate: number) => 1 - Math.exp(-rate * dt);
-    place.draw(s, { time, dt, calm: this.calm, tall, slide });
+    weather.calm.value = this.calm ? 1 : 0; place.draw(s, { time, dt, calm: this.calm, tall, slide });
 
     // ---------------------------------------------------------------- spray
     const sp = this.spray; for (let i = 0; i < sp.life.length; i++) { const on = sp.life[i] > 0; if (on) { sp.life[i] -= dt; sp.v[i].y -= 9.8 * dt; sp.p[i].addScaledVector(sp.v[i], dt); } sp.mesh.put(i, sp.p[i].toArray() as XYZ, on ? .16 * clamp(sp.life[i], 0, 1) : .0001); } sp.mesh.done(); sp.mesh.mesh.visible = sp.life.some(l => l > 0);

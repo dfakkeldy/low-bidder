@@ -10,8 +10,9 @@ export function randomSequence(seed: number) {
 }
 
 // ------------------------------------------------------------------ paint that takes snow
-/** Shared by everything outdoors. Snow settles on whatever faces the sky, above the tide. level: where the water stands, when a place has a tide. */
-export const weather = { snow: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, level: { value: 0 } };
+/** Shared by everything outdoors. Snow settles on whatever faces the sky, above the tide. level: where the water stands, when a place has a tide.
+ *  calm: 1 when the player wants less motion, for anything a shader moves. slice: the plane land.slice() cuts at, where reflections stop. */
+export const weather = { snow: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, level: { value: 0 }, calm: { value: 0 }, slice: { value: new T.Vector4(0, 0, 0, 1) } };
 export function snowy<M extends T.Material>(m: M, grain = false): M {
   m.onBeforeCompile = s => {
     s.uniforms.uSnow = weather.snow;
