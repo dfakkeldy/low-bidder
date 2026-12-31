@@ -17,7 +17,7 @@ const read = new Map();                          // Every line a player met, and
 const good = (text, where) => { assert.ok(typeof text === 'string' && text.length, 'no words for ' + where); assert.doesNotMatch(text, /undefined|NaN|\[object|\$\{/, where); read.set(text, where); };
 
 for (const { job, how } of ALL) {
-  const W = job.words, F = job.facts, name = job.id, early = new Map();       // early: what Foreman and Low bidder say before the trap has closed.
+  const W = job.words, F = job.facts, name = job.id, early = new Map(); let winters = 0, faults = 0;       // early: what Foreman and Low bidder say before the trap has closed.
   const rule = (id, where) => { if (id) assert.ok(F.clauses[id], `${name} ${where} points at a rule that is not there: ${id}`); };
   const task = s => { const w = W.task(s, s.task), l = W.live(s, s.task); assert.ok(l.f >= 0 && l.f <= 1, s.task.kind + ' meter at ' + l.f); return [w.title, w.how, l.text, ...w.keys.flatMap(k => [k.label, k.say ?? k.label])]; };
   const watch = (s, step) => {
@@ -26,7 +26,7 @@ for (const { job, how } of ALL) {
     if (s.mode === 'card') { const c = W.card(s, s.card); assert.notEqual(c.title, s.card, 'no words for card ' + s.card); met.push(c.title, c.text); if (c.who) met.push(E.WHO[c.who] ?? c.who); rule(c.spec, at); }
     if (s.mode === 'beat') assert.ok(Number.isInteger(s.beat.days), `${at} takes ${s.beat.days} days. The calendar only knows whole ones`); if (s.mode === 'beat' && s.beat.secs >= .7) met.push(W.doing(s, s.beat));
     if (s.mode === 'task') met.push(...task(s));
-    if (s.mode === 'winter' && s.showing) { const d = s.showing, w = W.shown?.(s, d) ?? W.shows[d.id]; met.push(w.title, w.text, E.traced(d.day, w.cause), W.billed(s, d), E.saved(d.saved)); }
+    if (s.mode === 'winter' && s.showing) { winters++; const d = s.showing, w = W.shown?.(s, d) ?? W.shows[d.id]; met.push(w.title, w.text, E.traced(d.day, w.cause), W.billed(s, d), E.saved(d.saved)); }
     if (!/title|desk|letting|lost|end/.test(s.mode)) met.push(...W.strip(s).cell ?? []);
     for (const t of met) { good(t, at); if (s.level !== 'apprentice' && how.hints.before(s)) early.set(t, at); if (s.level !== 'apprentice' && how.hints.banned) assert.doesNotMatch(t, how.hints.banned, at + ': ' + t); }
   };
@@ -38,8 +38,9 @@ for (const { job, how } of ALL) {
       const e = W.ending(s, s.result.ending); good(e.title, s.result.ending); good(e.text, s.result.ending); for (const m of W.marks(s)) for (const t of [m.title, ...m.lines]) good(t, name + ' marks'); assert.deepEqual(W.marks(s).map(m => m.title), W.marked, name + ': the board and the last page name the marks differently');
       const sum = s.diary.reduce((n, e) => n + e.cost + e.days * s.book.daily, 0); assert.ok(Math.abs(sum - s.spent) < 5, `${name} ${seed}: the diary adds to ${sum}, the books say ${s.spent}`);
       if (s.certificate) assert.deepEqual(Object.entries(s.pending).filter(([, all]) => all.length).map(([when]) => when), [], `${name} ${seed}: after() put something off, and since() was never called for it`);
-      for (const d of s.defects) if (d.state === 'showed') assert.ok(d.day <= s.certificate && d.shown > s.certificate && d.saved >= 0, `${name} ${seed}: ${d.id}`);
+      for (const d of s.defects) if (d.state === 'showed' && ++faults) assert.ok(d.day <= s.certificate && d.shown > s.certificate && d.saved >= 0, `${name} ${seed}: ${d.id}`);
     }
+    assert.ok(faults); assert.equal(winters, faults, `${name}: a page for a fault that showed was never read`);
     for (const t of [W.name, W.trap, W.place, W.pitch, W.desk.work, W.lost, ...Object.values(W.winter)]) good(t, name);
   });
   test(`${name}: the desk has words for every button, and prices what they say`, () => {
