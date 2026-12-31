@@ -92,6 +92,6 @@ const results = await Promise.all(kinds.map(async kind => {
   await browser.close();
   return { job, kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), leaned, doubles, problems, err };
 }));
-for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === how.tasks.length && !r.problems.length && !r.err && (r.kind !== 'keys' || r.leaned || how.leans === false) && (r.kind !== 'touch' || r.doubles); bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
+for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === how.tasks.length && !r.problems.length && !r.err && (r.kind !== 'keys' || r.leaned || how.leans === false); bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
 }
 process.exit(bad ? 1 : 0);

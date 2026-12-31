@@ -16,11 +16,11 @@ const sign = (page, how = first.how) => page.evaluate(bid => { const s = job.sim
 /** Play on by the rules alone until stop(s) is true, answering the careful way. */
 async function until(page, stop, how = first.how, picks = how.careful) {
   for (let i = 0; i < 400; i++) {
-    const s = await page.evaluate(([hand, stop]) => {
+    const { there, over, ask } = await page.evaluate(([hand, stop]) => {
       const work = (0, eval)('(' + hand + ')'), done = (0, eval)('(' + stop + ')'), s = job.sim, still = { side: 0, hold: false, at: null };
-      for (let i = 0; i < 60_000; i++) { if (done(s)) return { there: true }; if (s.mode === 'choice') return plain(s); if (s.mode === 'end') return { over: true }; if (/letting|card|winter|beat/.test(s.mode)) s.go(); s.step(1 / 30, s.task ? work(s, 1) ?? still : still); } return { over: true };
+      for (let i = 0; i < 60_000; i++) { if (done(s)) return { there: true }; if (s.mode === 'choice') return { ask: plain(s) }; if (s.mode === 'end') return { over: true }; if (/letting|card|winter|beat/.test(s.mode)) s.go(); s.step(1 / 30, s.task ? work(s, 1) ?? still : still); } return { over: true };
     }, [how.hand.toString(), stop.toString()]);
-    if (s.there) return true; if (s.over) return false; const a = picks[s.choice]; await page.evaluate(id => job.sim.choose(id), typeof a === 'function' ? a(s) : a);
+    if (there) return true; if (over) return false; const a = picks[ask.choice]; await page.evaluate(id => { job.sim.choose(id); job.sim.step(1 / 30); }, typeof a === 'function' ? a(ask) : a);      // A job may turn a deaf ear for a moment, so the clock has to move.
   }
   throw new Error('never got there');
 }
