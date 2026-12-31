@@ -45,6 +45,10 @@ export interface LandMap {
   hours?: boolean;
   /** true: land.slice() works, and the country in front of a line can be taken away to show a cut through the ground. */
   sliced?: boolean;
+  /** Parts of the map this job draws for itself, so the engine leaves them out. The land still knows its heights. */
+  yours?: ('ground' | 'water')[];
+  /** How far off the haze stands, against the usual 90 to 430 metres. 2 is twice as far. For a wide place such as a harbour. */
+  haze?: number;
   /** Boats at anchor. No names on them. */
   boats: [x: number, z: number, yaw: number, hull: number][];
   /** Shadows fall within this box round a point, so keep it close about the job. turn: where the sun stands, in radians round from the camera's side. */
@@ -293,9 +297,9 @@ export interface Land extends Terrain {
   sky(time: number, day: number, at: T.Vector3, pixels: number): void;
 }
 export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
-  const top = map.water?.top ?? (() => 0), light: Light = { sky: new T.Color(0xbfd9e2), sun: new T.Vector3(-.4, .6, .5) };
+  const top = map.water?.top ?? (() => 0), haze = map.haze ?? 1, light: Light = { sky: new T.Color(0xbfd9e2), sun: new T.Vector3(-.4, .6, .5) };
   const plane = map.sliced ? new T.Plane(new T.Vector3(0, 0, -1), 1e6) : null, planes = plane && [plane]; flat.clippingPlanes = planes; flat.clipShadows = !!planes; if (plane) scene.userData.sliced = true; const first = scene.children.length;
-  ground(scene, map, lie, top, planes, light.sky); const sea = water(scene, map, lie, top, light, planes), { tufts, seasons } = growth(scene, map, lie, top, planes);
+  if (!map.yours?.includes('ground')) ground(scene, map, lie, top, planes, light.sky); const sea = map.yours?.includes('water') ? null : water(scene, map, lie, top, light, planes), { tufts, seasons } = growth(scene, map, lie, top, planes);
   const { boats, houses } = village(scene, map, lie, planes), homes = map.hours ? home(scene, map, lie, boats, houses) : []; let level = 0, clock: number | null = null, dusk = 0;
   const country = scene.children.slice(first); let there = true;
   // What a slice has to take away whole. Each keeps its own size, to come back to.
@@ -334,7 +338,7 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
   const tint = new T.Color(), spark = new T.Color(), side = new T.Color(), some = new T.Color();        // Lent out by sky(), which makes nothing new of its own.
 
   const day = { low: new T.Color(0xdfe6da), mid: new T.Color(0x9cc6db), high: new T.Color(0x3f7fae), sun: new T.Color(0xfff0d8) }, late = { low: new T.Color(0xf0dcc0), mid: new T.Color(0x9fbccb), high: new T.Color(0x4a7596), sun: new T.Color(0xffdcae) }, cold = { low: new T.Color(0xe3e6e6), mid: new T.Color(0xb6c6cf), high: new T.Color(0x7590a3), sun: new T.Color(0xffe6cc) }, grey = new T.Color(0x77848a), dark = new T.Color(0x55636b);
-  return { ...lie, tide(y) { level = y; weather.level.value = y; sea.move(y); },
+  return { ...lie, tide(y) { level = y; weather.level.value = y; sea?.move(y); },
     surface(x, z) { return Math.max(lie.height(x, z), level + top(x, z)); },
     hour(h) { if (!byHour) throw new Error('hour() needs `hours: true` in the LandMap'); clock = h; },
     get dark() { return dusk; },
@@ -361,10 +365,10 @@ export function land(scene: T.Scene, map: LandMap, lie = terrain(map)): Land {
         }
         if (clock !== null) light.sun.copy(h.from);        // All day, not only at dusk, or the shadows would jump when dusk began.
         fill.color.copy(FILL[0]); fill.groundColor.copy(FILL[1]); if (now) { fill.color.lerp(now.above, k); fill.groundColor.lerp(now.below, k); fill.intensity += (now.fill + snow * .15 - storm * .2 - fill.intensity) * k; }
-        spark.copy(DAYGLINT); if (now) spark.lerp(now.glint, k); sea.light(tint, spark); (look as Record<string, T.IUniform>).uDim.value.copy(tint).lerp(white, .25);
+        spark.copy(DAYGLINT); if (now) spark.lerp(now.glint, k); sea?.light(tint, spark); (look as Record<string, T.IUniform>).uDim.value.copy(tint).lerp(white, .25);
         sun.position.copy(sun.target.position).addScaledVector(light.sun, 100);
       }
-      fog.color.copy(sky.low.value).lerp(sky.mid.value, .45); fog.near = 90 - 60 * storm - 25 * snow; fog.far = 430 - 200 * storm - 90 * snow; light.sky.copy(sky.mid.value).lerp(sky.low.value, .4);
+      fog.color.copy(sky.low.value).lerp(sky.mid.value, .45); fog.near = (90 - 60 * storm - 25 * snow) * haze; fog.far = (430 - 200 * storm - 90 * snow) * haze; light.sky.copy(sky.mid.value).lerp(sky.low.value, .4);
       if (byHour && sky.sunset.value + sky.stars.value > 0) {        // Out at the horizon the sea fades into the sky behind it, which is warm towards the sun and cool across from it.
         const x = map.sun.at[0] - at.x, z = map.sun.at[2] - at.z, s = sky.sun.value as T.Vector3, near = (x * s.x + z * s.z) / (Math.hypot(x, z) * Math.hypot(s.x, s.z) || 1) * .5 + .5; side.copy(sky.far.value).lerp(sky.low.value, near * near * near);
         const k = Math.min(1, sky.sunset.value + sky.stars.value); fog.color.lerp(shown(some.copy(side).lerp(sky.mid.value, .06)), k); light.sky.lerp(side.lerp(sky.mid.value, .55), k);

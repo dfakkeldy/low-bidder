@@ -61,6 +61,10 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 
 All of these are off until a job asks, and cost nothing when they're off. They were tried together on one site: 480,000 triangles against level 1's 400,000, 76 draws by day and 87 by night, and about a tenth slower at night on a fast Mac. Nobody has tried it on a slow phone yet.
 
+### Your own ground, water or haze
+
+Put `yours: ['ground', 'water']` in the `LandMap` and the engine leaves out its own ground, its own water, or both, so you can draw them yourself. The light, the sky, the trees and the houses still come from the map, and `land.height` still answers. `haze: 2.5` pushes the haze two and a half times as far off, for a wide place such as a harbour.
+
 ### The hour of the day
 
 Put `hours: true` in the `LandMap`. In `draw`, before `sky`, call `land.hour(h)` with the time from 0 to 24, as a number that changes smoothly. `null` is the plain daylight every map starts with. The sun follows the date and the clock, so a December afternoon is dark by 17:30 and a June one isn't until 22:00. After dark the same light becomes the moon.
