@@ -155,7 +155,7 @@ export class Hud {
   }
 
   /** Put this game away and go back to the board. */
-  leave(at: Hud['at'] = 'board') { this.acts.home(); this.to(at); }
+  leave(at: Hud['at'] = 'board') { this.then = null; this.shut(); this.acts.home(); this.to(at); }
 
   // ---------------------------------------------------------------- the desk and the letting
   private desk() {
@@ -278,7 +278,7 @@ export class Hud {
   /** The browser's Back button, with a job signed for and not finished. Shutting this in any way but one stays. */
   quit() {
     const Q = W.QUIT, f = this.open(`<div class="page"><h2>${Q.title}</h2><p style="margin-top:9px">${Q.text}</p><div class="both"><button class="btn second shut">${Q.stay}</button><button class="btn" data-leave>${Q.leave}</button></div></div>`, Q.title, () => this.acts.stay());
-    f.querySelector<HTMLElement>('[data-leave]')!.onclick = () => { this.then = null; this.shut(); this.leave(); };
+    f.querySelector<HTMLElement>('[data-leave]')!.onclick = () => this.leave();
   }
   /** The player has gone to another window, and whatever was running has stopped for them. */
   pause(on: boolean) { this.note?.remove(); this.note = on && /letting|beat|task/.test(this.s.mode) ? el(`<div class="paused">${W.HUD.paused}</div>`) : null; if (this.note) this.stage.append(this.note); }
