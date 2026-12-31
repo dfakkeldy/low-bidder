@@ -40,7 +40,7 @@ const hud = new Hud(stage, now, {
   async load(id) { const next = JOBS.find(j => j.id === id); if (next && next !== job) { await painted(); load(next); } },
   begin(l) { sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
   home: fresh, stay: mark, press(id) { sim.tap(undefined, id); },
-  mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 600); } });
+  mute() { sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { calm(); held[k] = on; }, tap(k) { if (sim.task?.nudge) { sim.task.nudge(k); return; } calm(); held[k] = true; nudged = k; nudge = window.setTimeout(calm, 1000 * (sim.task?.linger?.(k) ?? .6)); } });
 hud.muted = sound.muted;
 
 const fingers = new Map<number, { x: number; y: number }>(); let working = -1, apart = 0;
@@ -61,7 +61,7 @@ function work(name: string, repeat: boolean) {
   if ((key === 'up' || key === 'down') && !has(key)) { if (name !== 'ArrowDown') return; key = 'hold'; lent = true; }
   // Somebody tabbing between the buttons means the one they are on.
   if (name === ' ' && on instanceof HTMLElement && on.matches('[data-k]:focus-visible')) { const act = on.dataset.k as Key['act']; if (act !== 'tap') held[instead = act] = true; else if (!repeat) sim.tap(undefined, on.dataset.id); return; }
-  if (sim.task!.tap && !has(key) && (key === 'hold' && !has('hold') || key === 'right')) { if (!repeat || key === 'right') sim.tap(); } else held[key] = true;
+  if (sim.task!.tap && !has(key) && (key === 'hold' && !has('hold') || key === 'right')) { if (!repeat || key === 'right' && sim.task!.touch !== 'press') sim.tap(); } else held[key] = true;
 }
 let spaceAtWork = false, lent = false, instead: Held | null = null;    // Space went down during a hands-on job. The down arrow is standing in for hold. Space is standing in for this button.
 /** Caps Lock changes nothing. */

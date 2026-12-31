@@ -6,8 +6,8 @@ import type { Beat, Defect, Entry, Sim, Task } from './sim.ts';
 
 /** A rule quoted word for word. `source` is a key in the job's `sources`. */
 export interface Clause { ref: string; about: string; quote: string; source: string }
-/** One line of the real story, with where it came from. */
-export interface Real { text: string; from: string; url: string }
+/** One line of the real story, with where it came from. A page that names somebody the game won't is given by its publisher and date alone, with no url. */
+export interface Real { text: string; from: string; url?: string }
 export interface Facts {
   clauses: Record<string, Clause>;                 // There must be an `award` and a `warranty`: the letting and the winter show them.
   /** Every document quoted: its name in full, and the words on the button that opens a rule from it. */
@@ -22,10 +22,12 @@ export interface Card { title: string; text: string; who?: string; spec?: string
 export interface Choice extends Card { warn?: string; options: Record<string, [title: string, note: string]>; times?: Record<string, string> }
 export interface Paper { id: string; tab: string; title: string }
 /** A button for a hands-on job. hold, left, right, up and down are held; tap fires once and carries its id. say is what a screen reader says.
- *  On a keyboard: Space holds, the arrows steer, 1 to 9 press the tap buttons in order. With no hold button, Space taps with no id. */
-export interface Key { act: 'hold' | 'left' | 'right' | 'up' | 'down' | 'tap'; label: string; id?: string; say?: string; side?: boolean }
-export interface TaskWords { title: string; how: string; keys: Key[]; meter: boolean }
-export interface TaskLive { text: string; f: number; poor: boolean }
+ *  On a keyboard: Space holds, the arrows steer, 1 to 9 press the tap buttons in order. With no hold button, Space taps with no id. quiet is for one that matters less than the others: it's smaller and plainer. */
+export interface Key { act: 'hold' | 'left' | 'right' | 'up' | 'down' | 'tap'; label: string; id?: string; say?: string; side?: boolean; quiet?: boolean }
+/** beside: on a phone held sideways, stand at the side of the picture and not under it. */
+export interface TaskWords { title: string; how: string; keys: Key[]; meter: boolean; beside?: boolean }
+/** bars: what the last few goes did, oldest first, eight at the most and each from 0 to 1. An open one didn't count. line: how high to rule a line across them. */
+export interface TaskLive { text: string; f: number; poor: boolean; bars?: { f: number; open?: boolean }[]; line?: number }
 /** A heading on the last page and two short lines under it. The stars come from the result. */
 export interface Mark { title: string; lines: [string, string] }
 
@@ -35,15 +37,17 @@ export interface Words<S extends Sim = Sim> {
   trap: string;                                    // "The crane on the wrong side".
   place: string;                                   // "Tittle Bridge, near Canso, Nova Scotia".
   pitch: string;                                   // One line on the job board. It never gives the trap away.
-  desk: { work: string; rows: Record<string, { title: string; options: Record<string, [label: string, note?: string]>; two?: boolean }> };
+  desk: { work: string; rows: Record<string, { title: string; options: Record<string, [label: string, note?: string]>; two?: boolean; /** Small print under the buttons. */ note?: string }> };
   lost: string;                                    // After "You lost it by".
   papers: Paper[]; paper(s: S, id: string): string;                    // The body of a page, as HTML.
   strip(s: S): { shut: boolean; cell?: [label: string, value: string] };  // The calendar leaf, and a countdown if there is one.
   choice(s: S, id: string): Choice; card(s: S, id: string): Card;
-  doing(s: S, b: Beat): string | undefined;        // Over the picture while days go by.
+  doing(s: S, b: Beat): string | undefined;        // Over the picture while days go by. It's read again as they do, so it may change half way.
   task(s: S, k: Task): TaskWords; live(s: S, k: Task): TaskLive;
   winter: { title: string; none: string; some: string; watch: string };
   shows: Record<string, { title: string; text: string; cause: string }>;
+  /** The same, when what it says hangs on how the job went: which end, or how many. Leave it out if it doesn't. */
+  shown?(s: S, d: Defect): { title: string; text: string; cause: string };
   billed(s: S, d: Defect): string;
   ending(s: S, id: string): { title: string; text: string };
   marks(s: S): [bridge: Mark, third: Mark];        // The engine does the books.

@@ -25,6 +25,8 @@ export interface Task {
   tap?(at?: Spot, id?: string): boolean;
   /** For a job where one tap on a held button is enough to send it on its way, or that wants to say for itself how far a tap goes. key is the button's act. */
   nudge?(key?: string): void;
+  /** Seconds a quick tap keeps its button down, for somebody who taps instead of holding. .6 if the job doesn't say. Less for a job that wants a light touch. */
+  linger?(key: string): number;
 }
 
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -138,16 +140,23 @@ export abstract class Sim<Site extends { snow: number } = any> {
   protected disaster(): string | null { return null; }
   /** Snow lying while the job is still going, and on the last page. None, unless a job wants some: snowOn() says how much is usual. */
   protected lying() { return 0; }
+  /** Seconds that a card or a choice straight after a hands-on job ignores presses. For a job with a beat, where the hand is still tapping in time. */
+  protected grace() { return 0; }
+  #deaf = 0; #warm = false;
+  /** Somebody opened a page of the paperwork. The rules may know it, but nothing they decide may hang on it. */
+  read(_id: string) { /* Nothing, unless a job's picture wants to know. */ }
   /** How much snow lies on a day. */
   protected snowOn(day: number) { const d = (day - 1) % 365 + 1; return d > dayOf(12, 5) || d < dayOf(3, 25) ? 1 : d > dayOf(11, 20) || d < dayOf(4, 12) ? .45 : 0; }
 
   // ---------------------------------------------------------------- small things
   say(name: EventName, data?: number) { this.events.push({ name, data }); }
-  protected enter(mode: Mode) { this.mode = mode; this.t = 0; this.steps++; if (mode !== 'beat') this.course = this.onCourse; }
+  protected enter(mode: Mode) { this.mode = mode; this.t = 0; this.steps++; this.#deaf = this.#warm && (mode === 'card' || mode === 'choice') ? this.grace() : 0; this.#warm = false; if (mode !== 'beat') this.course = this.onCourse; }
   get terms() { return this.book.levels[this.level]; }
   get left() { return this.price - this.spent; }
   /** Today's date on the contract. */
   get today() { return Math.floor(this.day); }
+  /** The date on the calendar. A job with a clock of its own can turn the page at midnight, before those days are paid for. */
+  get dated() { return this.day; }
 
   // ---------------------------------------------------------------- the letting
   begin(level: Level, seed: number) {
@@ -229,7 +238,7 @@ export abstract class Sim<Site extends { snow: number } = any> {
   }
   choose(id: string) {
     const pick = this.mode === 'choice' ? this.options.find(o => o.id === id) : undefined;
-    if (!pick || !this.choice) return;
+    if (!pick || !this.choice || this.t < this.#deaf) return;
     this.say('pick');
     if (this.choice !== 'certificate') this.picked(this.choice, pick);
     else if (id === 'tell') this.first(this.act(pick, 'tell', 3, undefined, 'good'), this.run(() => { for (const d of this.defects) if (d.state === 'hidden') d.state = 'fixed'; this.mended(); }), { type: 'card', what: 'told' }, this.run(() => this.sign()));
@@ -295,12 +304,12 @@ export abstract class Sim<Site extends { snow: number } = any> {
   go() {
     if (this.mode === 'letting' && this.t >= this.bids.length * .9) { if (this.won) { this.say('pick'); this.build(); } else { this.enter('lost'); } }
     else if (this.mode === 'lost') { this.bids = []; this.enter('desk'); }
-    else if (this.mode === 'card' && this.t > .25) {      // Long enough that a double click can't skip one.
+    else if (this.mode === 'card' && this.t > Math.max(.25, this.#deaf)) {      // Long enough that a double click can't skip one.
       this.say('pick'); this.next(); }
     else if (this.mode === 'winter' && this.t > .25) { this.say('pick'); this.show(); }
     else if (this.mode === 'beat' && this.t > .25) this.t = 1e6;       // Skip ahead.
   }
-  protected endTask() { const k = this.last = this.task!; this.finished(k); this.next(); }
+  protected endTask() { const k = this.last = this.task!; this.finished(k); this.#warm = true; this.next(); }
 
   step(dt: number, input: Input = STILL) {
     dt = Math.min(dt, .05); this.t += dt; this.clock += dt;

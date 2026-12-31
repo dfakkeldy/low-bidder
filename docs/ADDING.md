@@ -34,7 +34,7 @@ A job is one folder in `src/jobs`, one line in `src/board.ts`, and one player fi
 
 ## A new hands-on job
 
-Write a class with `kind`, `done` and `step(dt, input)`. Add `tap(at, id)` if it's pressed instead of held. Say how a finger on the picture works with `touch`: `hold` follows it, `tap` taps wherever it goes, `press` taps once for each touch. After `PATIENCE` seconds of idle hands it must finish by itself. The buttons are `Key`s in `words.task()`, the running commentary is `words.live()`, and `place.point()` turns a finger into a spot on the work. Bars, Pour and Lift in `src/engine/tasks.ts` can be used again with other sizes. A Pour in layers should be 16 columns wide or less, or it can't be kept up with in single presses. A Lift throws at once if a seat is past its `reach`, and with idle hands it waits 45 seconds again for each piece, so three is plenty.
+Write a class with `kind`, `done` and `step(dt, input)`. Add `tap(at, id)` if it's pressed instead of held. Say how a finger on the picture works with `touch`: `hold` follows it, `tap` taps wherever it goes, `press` taps once for each touch. A tap button counts as the finger goes down, so a job can have a beat. If somebody will still be tapping when the job ends, have `grace()` return a second or so, and the next card won't take a press until then. A quick tap on a held button keeps it down for .6 s, so tapping gets somewhere too. If your job wants a light touch, say how long with `linger(key)`, or the tap overshoots. After `PATIENCE` seconds of idle hands it must finish by itself. The buttons are `Key`s in `words.task()`, the running commentary is `words.live()`, which can also give `bars` for what the last few goes did, and `place.point()` turns a finger into a spot on the work. Bars, Pour and Lift in `src/engine/tasks.ts` can be used again with other sizes. A Pour in layers should be 16 columns wide or less, or it can't be kept up with in single presses. A Lift throws at once if a seat is past its `reach`, and with idle hands it waits 45 seconds again for each piece, so three is plenty.
 
 **Every hands-on job needs at least one button**, even if everybody you know will use the picture. It's the only way in for a switch, voice control or a screen reader, and those press once and don't hold. Give the class a `nudge(key)` that does a useful bit of work for one press of `hold`, `left`, `right`, `up` or `down`. Without it, a press counts as holding that button for .6 seconds. Try the job at one press a second.
 
@@ -56,7 +56,7 @@ It has to work with a mouse, a finger and a keyboard, and with the sound off. On
 
 ## The facts (`facts.ts` and `docs/FACTS.md`)
 
-Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks each one against its document. Each line of the story has a publisher and a date. Anything invented is in `madeUp`. The real contractor's name goes nowhere but `names` in the player file, as a sha256.
+Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks each one against its document. Each line of the story has a publisher and a date. Anything invented is in `madeUp`. The real contractor's name goes nowhere but `names` in the player file, as a sha256. A name made only of everyday words goes in `phrases`, hashed whole. A page that names the contractor gets no link: give its publisher and date, and leave out the `url`.
 
 ## The picture (`place.ts`)
 

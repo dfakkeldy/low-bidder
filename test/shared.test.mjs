@@ -26,9 +26,9 @@ for (const { job, how } of ALL) {
     if (s.mode === 'card') { const c = W.card(s, s.card); assert.notEqual(c.title, s.card, 'no words for card ' + s.card); met.push(c.title, c.text); if (c.who) met.push(E.WHO[c.who] ?? c.who); rule(c.spec, at); }
     if (s.mode === 'beat') assert.ok(Number.isInteger(s.beat.days), `${at} takes ${s.beat.days} days. The calendar only knows whole ones`); if (s.mode === 'beat' && s.beat.secs >= .7) met.push(W.doing(s, s.beat));
     if (s.mode === 'task') met.push(...task(s));
-    if (s.mode === 'winter' && s.showing) { const d = s.showing, w = W.shows[d.id]; met.push(w.title, w.text, E.traced(d.day, w.cause), W.billed(s, d), E.saved(d.saved)); }
+    if (s.mode === 'winter' && s.showing) { const d = s.showing, w = W.shown?.(s, d) ?? W.shows[d.id]; met.push(w.title, w.text, E.traced(d.day, w.cause), W.billed(s, d), E.saved(d.saved)); }
     if (!/title|desk|letting|lost|end/.test(s.mode)) met.push(...W.strip(s).cell ?? []);
-    for (const t of met) { good(t, at); if (s.level !== 'apprentice' && how.hints.before(s)) early.set(t, at); }
+    for (const t of met) { good(t, at); if (s.level !== 'apprentice' && how.hints.before(s)) early.set(t, at); if (s.level !== 'apprentice' && how.hints.banned) assert.doesNotMatch(t, how.hints.banned, at + ': ' + t); }
   };
 
   test(`${name}: every step of 600 games has words, and the diary can tell all of it`, () => {
@@ -62,7 +62,7 @@ for (const { job, how } of ALL) {
     for (const [id, c] of Object.entries(F.clauses)) { assert.ok(all.includes(c.quote) || all.includes(esc(c.quote)), `${name}: rule ${id} is in no page of the folder`); assert.ok(F.sources[c.source], id); assert.ok(c.ref); if (c.source === 'spec') assert.match(c.ref, /^Div \d+, Sec \d+A?, [\d.]+$/, id); }
   });
   test(`${name}: every real event has a dated source`, () => {
-    assert.ok(F.story.length >= 5); for (const l of F.story) { assert.match(l.url, /^https:\/\//); assert.match(l.from, /, (\d{1,2} )?(\w+ )?(19|20)\d\d$/); good(l.text, l.from); }
+    assert.ok(F.story.length >= 5); for (const l of F.story) { if (l.url !== undefined) assert.match(l.url, /^https:\/\//); assert.match(l.from, /, (\d{1,2} )?(\w+ )?(19|20)\d\d$/); good(l.text, l.from); }
     assert.ok(F.madeUp.length >= 5); for (const t of F.madeUp) good(t, name + ' made up'); good(F.credit, name + ' credit');
   });
   test(`${name}: a careful player ends with a sound bridge, and the forecast was honest`, () => {
@@ -105,12 +105,16 @@ test('every character is in both fonts, or the engine draws it', () => {
 test('the calendar has no leap years', () => { assert.deepEqual(dateOf(365), { month: 12, date: 31, year: 0 }); assert.deepEqual(dateOf(366), { month: 1, date: 1, year: 1 }); });
 test('no real contractor is ever named', () => {
   // The player is the contractor. Names are kept only as fingerprints, in each job's file in test/jobs, so nothing here names them either.
-  const NAMES = new Set(Object.values(PLAYERS).flatMap(p => p.names)), skip = /node_modules|test-results|\.git$|package-lock|\.woff2$|\.DS_Store/;
-  for (const x of NAMES) assert.match(x, /^[0-9a-f]{64}$/); for (const [id, p] of Object.entries(PLAYERS)) assert.ok(p.names?.length || p.phrases?.length, `test/jobs/${id}.mjs has no names, so nothing would catch the real one`);
+  const NAMES = new Set(Object.values(PLAYERS).flatMap(p => p.names ?? [])), skip = /node_modules|test-results|\.git$|package-lock|\.woff2$|\.DS_Store/;
+  // Some names are made only of everyday words, so each of those is checked as a whole: every run of that many words, side by side.
+  const RUNS = new Map(Object.values(PLAYERS).flatMap(p => p.phrases ?? []).map(([many, print]) => [print, many])), sha = s => createHash('sha256').update(s).digest('hex');
+  for (const x of [...NAMES, ...RUNS.keys()]) assert.match(x, /^[0-9a-f]{64}$/); for (const [id, p] of Object.entries(PLAYERS)) assert.ok(p.names?.length || p.phrases?.length, `test/jobs/${id}.mjs has no names, so nothing would catch the real one`);
   const files = dir => readdirSync(dir).filter(f => !skip.test(f)).flatMap(f => { const p = dir + '/' + f; return statSync(p).isDirectory() ? files(p) : [p]; });
   const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), all = files(root), seen = new Map();
   assert.ok(existsSync(root + '/dist/index.html'), 'build first, so the finished game is checked too');
-  for (const f of all) for (const w of new Set(readFileSync(f, 'utf8').toLowerCase().match(/[a-z]{3,}/g) ?? [])) { if (!seen.has(w)) seen.set(w, createHash('sha256').update(w).digest('hex')); assert.ok(!NAMES.has(seen.get(w)), 'named in ' + f); }
+  for (const f of all) for (const w of new Set(readFileSync(f, 'utf8').toLowerCase().match(/[a-z]{3,}/g) ?? [])) { if (!seen.has(w)) seen.set(w, sha(w)); assert.ok(!NAMES.has(seen.get(w)), 'named in ' + f); }
+  const ran = new Set(), lengths = [...new Set(RUNS.values())];
+  for (const f of all) { const w = readFileSync(f, 'utf8').toLowerCase().match(/[a-z0-9]+/g) ?? []; for (const many of lengths) for (let i = 0; i + many <= w.length; i++) { const run = w.slice(i, i + many).join(' '); if (!ran.has(run)) { ran.add(run); assert.ok(RUNS.get(sha(run)) !== many, 'named in ' + f); } } }
   assert.ok(all.length > 25);
 });
 console.log(`${n} checks passed, ${read.size} different lines read`);

@@ -9,9 +9,11 @@
 //   tasks            every hands-on job a careful player meets, as kind or kind-where
 //   look             a page of the folder, and what a sharp reader has to be able to find there
 //   hints            what nobody may say above Apprentice (never), and until when (before). board: more words to keep off the job board
-//                    until the job has been finished once, if there are any
-//   leans            false if no job that ends in a card is worked by holding Space. The keyboard test leans on it to see that the card stays up.
-//   names            sha256 of a word, in lower case, that would name a real contractor. Every job needs at least one
+//                    until the job has been finished once, if there are any. banned: a pattern nobody may say above Apprentice at any time
+//   leans            false if no job that ends in a card is worked by holding a button down. The keyboard and phone tests are still holding when the
+//                    card comes up, to see that it stays up, and they fail if that never happened.
+//   names            sha256 of a word, in lower case, that would name a real contractor. Every job needs at least one, or a phrase
+//   phrases          the same for a name made only of everyday words: [how many words, sha256 of them all in lower case with one space between]
 import { readdirSync } from 'node:fs';
 import { JOBS } from '../src/board.ts';
 import { STILL } from '../src/engine/sim.ts';
