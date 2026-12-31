@@ -1,0 +1,54 @@
+// What a job owns. Each one lives in its own folder under src/jobs and gets one line in src/board.ts.
+// The engine never asks which job it is running: whatever differs between jobs comes through here.
+import type { Place, Stage } from './stage.ts';
+import type { Beat, Defect, Entry, Sim, Task } from './sim.ts';
+
+/** A rule quoted word for word. `source` is a key in the job's `sources`. */
+export interface Clause { ref: string; about: string; quote: string; source: string }
+/** One line of the real story, with where it came from. */
+export interface Real { text: string; from: string; url: string }
+export interface Facts {
+  clauses: Record<string, Clause>;
+  /** Every document quoted: its name in full, and the words on the button that opens a rule from it. */
+  sources: Record<string, { name: string; read: string }>;
+  story: Real[]; madeUp: string[];
+  credit: string;                                  // Who drew the map, and that this isn't engineering advice.
+}
+
+export type Who = 'foreman' | 'engineer' | 'province' | string;
+export interface Card { title: string; text: string; who?: Who; spec?: string; stamp?: [text: string, bad: boolean] }
+export interface Choice extends Card { warn?: string; options: Record<string, [title: string, note: string]> }
+export interface Paper { id: string; tab: string; title: string }
+/** A button for a hands-on job. hold, left, right, up and down are held; tap fires once and carries its id. */
+export interface Key { act: 'hold' | 'left' | 'right' | 'up' | 'down' | 'tap'; label: string; id?: string; say?: string; side?: boolean }
+export interface TaskWords { title: string; how: string; keys: Key[]; meter: boolean }
+export interface TaskLive { text: string; f: number; poor: boolean }
+export interface Mark { title: string; big: string; small: string; stars: number }
+
+/** Nearly every word a player sees on this job. */
+export interface Words<S extends Sim = Sim> {
+  name: string;                                    // The bridge: "Tittle Bridge".
+  trap: string;                                    // "The crane on the wrong side".
+  place: string;                                   // "Tittle Bridge, near Canso, Nova Scotia".
+  pitch: string;                                   // One line on the job board. It never gives the trap away.
+  desk: { work: string; rows: Record<string, { title: string; options: Record<string, [label: string, note?: string]>; two?: boolean }> };
+  lost: string;                                    // Under "You lost it by".
+  papers: Paper[]; paper(s: S, id: string): string;                    // The body of a page, as HTML.
+  strip(s: S): { shut: boolean; cell?: [label: string, value: string] };  // The calendar leaf, and a countdown if there is one.
+  choice(s: S, id: string): Choice; card(s: S, id: string): Card;
+  doing(s: S, b: Beat): string | undefined;        // Over the picture while days go by.
+  task(s: S, k: Task): TaskWords; live(s: S, k: Task): TaskLive;
+  winter: { title: string; none: string; some: string; watch: string };
+  shows: Record<string, { title: string; text: string; cause: string }>;
+  billed(s: S, d: Defect): string;
+  ending(s: S, id: string): { title: string; text: string };
+  marks(s: S): [Mark, Mark, Mark];
+  diary(s: S, e: Entry): string;
+}
+
+export interface Job<S extends Sim = Sim> {
+  id: string;                                      // Folder name, and the key for the best result.
+  rules(): S;                                      // A new game, on the title page.
+  words: Words<S>; facts: Facts;
+  place(stage: Stage): Place<S>;                   // Build the picture. Called when the job is picked.
+}
