@@ -81,6 +81,7 @@ table.acct { width: 100%; border-collapse: collapse; margin-top: 8px; font-varia
   .till { padding: 5px 11px; gap: 13px; } .till b { font-size: 16px; } .till span { font-size: 11px; } .tool { padding: 0 10px; } .tool .txt { display: none; } #bar { gap: 6px; } .leaf { min-width: 50px; } .leaf b { font-size: 22px; }
   .shade { background: linear-gradient(0deg, #10231fcc 0%, #10231f55 46%, transparent 70%); } #title { right: 20px; } .folder .page { padding: 16px 16px 20px; } .doing { font-size: 16px; }
 }
+@media (max-aspect-ratio: 1/1), (max-width: 760px), (max-height: 520px) { .till { flex-wrap: wrap; row-gap: 1px; align-self: flex-start; min-height: 46px; align-content: center; } .till .wide { flex-basis: 100%; display: flex; gap: 6px; align-items: baseline; border-top: 1px solid #ffffff26; padding-top: 3px; margin-top: 2px; } .till .wide b { font-size: 13px; } .leaf, .tool { align-self: flex-start; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .sheet { top: 8px; bottom: 8px; transform: none; max-height: none; width: min(400px, 46vw); } #bar { right: calc(min(400px, 46vw) + 24px); } .task { padding: 8px 12px 10px; } .task .keys .btn { min-height: 50px; } #title h1 { font-size: 58px; } }
 @media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
 #broken { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; padding: 24px; background: var(--paper); } #broken b { font: 800 26px/1.2 Head; }

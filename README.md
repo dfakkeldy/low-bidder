@@ -1,5 +1,53 @@
 # Low Bidder
 
-A 3D browser game about winning a bridge job and then having to build it. The first level is Tittle Bridge, near Canso, Nova Scotia.
+A 3D game that runs in a web browser. You bid on a bridge job. The lowest price wins. Then you have to build it for that.
 
-The first playable version is on its way in a pull request.
+Level 1 is Tittle Bridge, near Canso, Nova Scotia, and it's called **the crane on the wrong side**. Your crane is on the mainland. The yard is on the island. There is one old bridge between them. Then come the inspections, the pours, and the rule that no deck goes down between 15 November and 15 April without written approval.
+
+It's a teaching version. The rules are real and quoted word for word. The prices are made up. The game says which is which, under "What's real, what's made up". It isn't engineering advice.
+
+## Play it
+
+You need [Node](https://nodejs.org) 22.6 or newer to build it, and nothing but a browser to play it.
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+Open `dist/index.html`. It's one file, and it works with no internet. A quick job takes a few minutes. Reading the paperwork takes longer, and pays.
+
+| | Pick an answer | Drive, vibrate, lower | Steer the steel | Lay bars |
+|---|---|---|---|---|
+| Mouse or touch | Press it | Hold the button, or hold on the concrete | Arrows on screen | Drag across the cage |
+| Keyboard | **1** to **5**, or Tab and Enter | Hold **Space** | **←** **→** | **Space** |
+
+Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperwork.
+
+## Change it
+
+| File | What is in it |
+|---|---|
+| `src/sim.ts` | The rules, with no picture in them. Prices, days, weights, inspections, endings |
+| `src/words.ts` | Nearly every word on screen |
+| `src/facts.ts` | The quoted rules, the true story with its sources, and what's made up |
+| `src/scene.ts`, `works.ts`, `land.ts`, `rigs.ts`, `places.ts`, `art.ts` | The picture |
+| `src/ui.ts`, `style.css` | Cards, the paperwork folder, the top bar |
+| `src/sound.ts` | Every sound, made in code |
+| `docs/BRIEF.md` | What the game is meant to be, and the rules for changing it |
+| `docs/FACTS.md` | Where every fact comes from, and what's simplified |
+
+## Check it
+
+`npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes a few seconds. These need Edge or Chrome:
+
+- `npm run test:browser` plays the built game in real time, once each with a mouse, touch and a keyboard. It takes about three minutes.
+- `node tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
+- `node tools/quotes.mjs` checks every quoted rule against the published documents.
+
+## Credits
+
+The shoreline and roads are drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors. The 3D library is [three.js](https://threejs.org). The typefaces are National Park and Atkinson Hyperlegible Next.

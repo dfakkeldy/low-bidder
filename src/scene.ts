@@ -23,7 +23,7 @@ export class World {
   private cam = new T.PerspectiveCamera(32, 1, .5, 900);
   private sky: ReturnType<typeof land>;
   private works: ReturnType<typeof works>;
-  private rig: ReturnType<typeof rig>;
+  private tufts: T.Object3D; private rig: ReturnType<typeof rig>;
   private own: ReturnType<typeof crane>; private big: ReturnType<typeof crane>;
   private diggers: ReturnType<typeof digger>[]; private pumps: ReturnType<typeof pump>[];
   private yard!: T.Group; private barge: T.Group; private bargeCrane: ReturnType<typeof crane>;
@@ -39,7 +39,7 @@ export class World {
     const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .82; r.info.autoReset = false;
     const s = this.scene;
-    this.sky = land(s); this.works = works(s); this.rig = rig(s);
+    this.sky = land(s); this.tufts = s.getObjectByName('tufts')!; this.works = works(s); this.rig = rig(s);
     this.own = crane(s, 47, C.white); this.big = crane(s, 48, C.yellow, 1.15);
     this.own.g.position.set(YARD[0], 2.6, YARD[1]); this.big.g.position.set(NEAR[0], 2.6, NEAR[1]);
     this.diggers = [digger(s), digger(s)]; this.pumps = [pump(s), pump(s)];
@@ -76,7 +76,7 @@ export class World {
 
   private pick(s: Sim, tall: boolean): [string, Shot] {
     const k = s.task, wide = tall ? .62 : 1;
-    const wall = tall ? shot(-19, 2.3, NEW, 82, 12, 7.8, 5.4) : shot(-19, 2.3, NEW, 78, 12, 13, 5.4), over = tall ? shot(0, 3, NEW - 1, 62, 34, 21, 15) : shot(0, 3.2, NEW, 14, 36, 41, 11);
+    const wall = tall ? shot(-19, 2.3, NEW, 82, 12, 7.8, 5.4) : shot(-19, 2.3, NEW, 78, 12, 13, 5.4), over = tall ? shot(0, 3, NEW + .5, -62, 33, 20, 15) : shot(0, 3.2, NEW, 14, 36, 41, 11);
     switch (s.mode) {
       case 'title': return ['title', shot(0, 3.4, 2, 32 + 7 * Math.sin(s.clock * .05), 9, 58 * wide, 17)];
       case 'desk': case 'letting': case 'lost': return ['desk', shot(-6, 3, 0, 44, 12, 64 * wide, 18)];
@@ -98,7 +98,7 @@ export class World {
     if (/^(rock|full|shortrock|shortrock!)$/.test(what)) return ['rock', shot(-15.5, .6, NEW + 1, 52, 15, tall ? 12 : 20, 8)];
     if (/^storm/.test(what)) return ['storm', shot(0, 2.6, 4, 22, 9, 54 * wide, 16)];
     if (/^(steel|levels|knocks|lifted)$/.test(what)) return ['steel', shot(0, 4.6, NEW, 16, 11, 48 * wide, 15)];
-    if (/^(voidseen|voids|voidcall|voidpatch|voidpatch!)$/.test(what)) return ['under', shot(0, 2.6, NEW, 16, 3, tall ? 20 : 34, 9)];
+    if (/^(voidseen|voids|voidcall|voidpatch|voidpatch!)$/.test(what)) return ['under', shot(this.works.gap(), 3, NEW + 2.4, 14, 1.5, tall ? 9 : 15, 5)];
     if (/^(open|rails|truss|clean|certificate|tell|sign|told)$/.test(what)) return ['open', shot(0, 3.4, 5, 26, 14, 54 * wide, 16)];
     if (what === 'spring') return ['spring', shot(0, 3, 5, 30, 12, 56 * wide, 16)];
     return ['over', over];
@@ -107,7 +107,7 @@ export class World {
   draw(s: Sim, dt: number, box: Layout) {
     this.box = box; const time = s.clock, w = s.site, k = s.task, r = this.renderer, tall = box.h > box.w, slide = (rate: number) => 1 - Math.exp(-rate * dt);
     weather.snow.value = w.snow; weather.storm.value += ((w.storm > 0 ? Math.min(1, w.storm * 3) : 0) - weather.storm.value) * slide(1.6);
-    this.works.draw(s, dt, time);
+    this.works.draw(s, dt, time); this.tufts.visible = w.snow < .25;
 
     // ---------------------------------------------------------------- the truck and the crane
     const before = s.mode === 'title' || s.mode === 'desk' || s.mode === 'letting' || s.mode === 'lost' || !s.way && !w.fallen, cross = k?.kind === 'cross' ? k : null, down = w.fallen > 0;
@@ -178,6 +178,8 @@ export class World {
     this.sky(time, s.day || 200, this.cam.position.clone().lerp(at2, .45), this.scale * box.h / 900);
     r.info.reset(); r.render(this.scene, this.cam); this.draws = r.info.render.calls; this.triangles = r.info.render.triangles; void WALL;
   }
+  /** For a phone that can't keep up. */
+  shadows(on: boolean) { this.scene.traverse(o => { if (o instanceof T.DirectionalLight) o.castShadow = on; }); }
   resize(w: number, h: number) { this.renderer.setPixelRatio(this.scale); this.renderer.setSize(w, h, false); }
   warm() { const hidden: T.Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { o.visible = true; hidden.push(o); } }); this.renderer.compile(this.scene, this.cam); for (const o of hidden) o.visible = false; }
 }

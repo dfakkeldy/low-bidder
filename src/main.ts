@@ -22,7 +22,7 @@ const input = (): Input => ({ side: (held.right ? 1 : 0) - (held.left ? 1 : 0), 
 const letGo = () => { held.hold = held.left = held.right = false; at = null; };
 const hud = new Hud(stage, sim, {
   begin(l: Level) { sound.wake(); sim.begin(l, +(query.get('seed') ?? 0) || (Date.now() % 1e9) + 1); }, submit(b: Bid) { sim.submit(b); }, choose(id) { letGo(); sim.choose(id); }, go() { letGo(); sim.go(); },
-  home() { sim.mode = 'title'; sim.day = 0; Object.assign(sim.site, new Sim().site); sim.defects = []; sim.way = null; }, bar() { sim.bar(); },
+  home() { const tries = sim.tries; Object.assign(sim, new Sim()); sim.tries = tries; }, bar() { sim.bar(); },
   mute() { sound.wake(); sound.mute(!sound.muted); store.set('muted', sound.muted ? '1' : '0'); return sound.muted; }, hold(k, on) { held[k] = on; } });
 hud.muted = sound.muted;
 
@@ -59,7 +59,7 @@ function tick(dt: number, i = input()) {
 /** Drop the sharpness, then the shadows, on a phone that can't keep up. */
 function pace(ms: number) {
   if (ms > 200) return; if (ms > 24) slow++; else if (ms < 18) quick++; if (slow + quick < 90) return;
-  if (slow > 45) { if (world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); world.resize(w, h); } else world.renderer.shadowMap.autoUpdate = (world.draws & 1) === 0; } slow = quick = 0;
+  if (slow > 45) { if (world.scale > .8) { world.scale = Math.max(.75, world.scale * .82); world.resize(w, h); } else world.shadows(false); } slow = quick = 0;
 }
 function frame(now: number) { const ms = last ? now - last : 16; last = now; tick(Math.min(ms / 1000, .05)); pace(ms); requestAnimationFrame(frame); }
 world.warm(); tick(1 / 60);

@@ -165,8 +165,7 @@ export const ENDINGS: Record<Ending, { title: string; text: string }> = {
   both: { title: 'The low bidder', text: 'You lost money and the bridge isn’t right. This is what people mean when they say it.' },
   fine: { title: 'It’ll do', text: 'You were caught, or you owned up, and you put it right. The bridge the island got is a sound one.' },
 };
-export const SCORE = { books: 'The books', bridge: 'The bridge', island: 'The island', profit: 'Profit', loss: 'Loss', soundness: 'Sound', diary: 'How it went', account: 'The account', again: 'Bid again', real: 'What really happened', madeup: 'What’s made up' };
-export const roadLine = (cut: number) => cut ? `${days(cut)} with no road` : 'Never lost its road';
+export const SCORE = { books: 'The books', bridge: 'The bridge', island: 'The island', profit: 'Profit', loss: 'Loss', diary: 'How it went', account: 'The account', again: 'Bid again', real: 'What really happened', madeup: 'What’s made up' };
 export const DIARY: Record<string, string> = {
   award: 'You signed the contract.', setup: 'Moved in', dig: 'Dug the mainland footing', ask: 'You asked the Engineer about the crane.', drive: 'You drove the whole rig onto the old bridge.', fell: 'The old bridge fell.', strip: 'You took the crane apart and brought it over in three loads.',
   barge: 'You barged the crane over.', rent: 'You rented a bigger crane.', causeway: 'A temporary causeway gave the island its road back.', salvage: 'You got the bridge and the crane out of the water.', clean: 'You cleaned the footing to rock.', footing: 'Poured the footing', mud: 'You poured the footing on mud.', 'mud!': 'The mud was found. You did the footing again.',
@@ -180,7 +179,9 @@ export const DIARY: Record<string, string> = {
 export const diaryLine = (what: string) => what.startsWith('show-') ? SHOWS[what.slice(5) as DefectId].title + '.' : DIARY[what] ?? what;
 /** What the picture is doing while the days go by. */
 export const DOING: Record<string, string> = { setup: 'Moving in', dig: 'Digging the footing', ask: 'Waiting for an answer', strip: 'Taking the crane apart', barge: 'Waiting on the tide', rent: 'A bigger crane drives in', causeway: 'Building a causeway', salvage: 'Clearing the channel', clean: 'Down to clean rock', footing: 'Pouring the footing', mud: 'Pouring the footing', cage: 'Cutting and tying', ready: 'Waiting for the truck', wait: 'Waiting for four bars', notice: 'The Engineer has a day’s notice', strip2: 'Letting it set',
-  honeycall: 'Fixing it the Engineer’s way', voidcall: 'Fixing it the Engineer’s way', island: 'Building the island side', layers: 'Spread, pack, spread, pack', dump: 'Dumping it in', full: 'Placing rock', shortrock: 'Placing some rock', storm: 'Riding it out', stormrock: 'Riding it out', steel: 'Setting up for the steel', levels: 'Checking the levels', forms: 'Building the deck forms', close: 'Setting chairs', wide: 'Setting a few chairs', approval: 'Waiting for a letter', seven: 'Keeping it wet', three: 'Keeping it wet, for now', rails: 'Rails and approaches', truss: 'Taking down the old truss', uncauseway: 'Taking out the causeway', tell: 'Putting it right' };
+  honeycall: 'Fixing it the Engineer’s way', voidcall: 'Fixing it the Engineer’s way', island: 'Building the island side', layers: 'Spread, pack, spread, pack', dump: 'Dumping it in', full: 'Placing rock', shortrock: 'Placing some rock', storm: 'Riding it out', stormrock: 'Riding it out', steel: 'Setting up for the steel', levels: 'Checking the levels', forms: 'Building the deck forms', close: 'Setting chairs', wide: 'Setting a few chairs', approval: 'Waiting for a letter', seven: 'Keeping it wet', three: 'Keeping it wet, for now', rails: 'Rails and approaches', truss: 'Taking down the old truss', uncauseway: 'Taking out the causeway', tell: 'Putting it right', call: 'Calling the Engineer', sign: 'Signing', anyway: 'Sending for the trucks',
+  honeypatch: 'Patching it quietly', voidpatch: 'Patching it quietly',
+  'mud!': 'Doing the footing again', 'bars!': 'Waiting for bars, then for the Engineer', 'nonotice!': 'Drilling cores', 'honeypatch!': 'Cutting out the patch', 'voidpatch!': 'Cutting out the patch', 'dump!': 'Digging it all back out', 'shortrock!': 'Finishing the rock', 'wide!': 'Adding chairs', 'cover!': 'Finding more cover', 'anyway!': 'Sending the trucks home', 'three!': 'Wetting it down again' };
 
 // ------------------------------------------------------------------ hands-on jobs
 export const TASKS = {
@@ -191,5 +192,5 @@ export const TASKS = {
   deck: { title: 'Pour the deck', how: 'Follow the fresh concrete along. Miss a spot and it stays full of holes.', button: 'Vibrate' },
   lift: { title: 'Set the steel', how: 'Steer it over its gap, let it settle, then lower', button: 'Lower' },
 };
-export const HUD = { left: 'Left to spend', course: 'On course for', closed: 'Closed season', days: (n: number) => `${days(n)} to 15 Nov`, papers: 'Paperwork', close: 'Close', go: 'Carry on', skip: 'Skip ahead', sound: 'Sound', about: 'What’s real' };
+export const HUD = { left: 'Left to spend', profit: 'Likely profit', loss: 'Likely loss', closed: 'Closed season', papers: 'Paperwork', close: 'Close', go: 'Carry on', skip: 'Skip ahead', sound: 'Sound' };
 export const START = { play: 'Look at the job', pick: 'How hard?', about: 'What’s real, what’s made up' };

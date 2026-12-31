@@ -117,7 +117,7 @@ function trees(parent: T.Object3D) {
   const tuft = new Parts(); for (let k = 0; k < 5; k++) { const a = k * 1.26, r = .16; tuft.tri(0xffffff, [Math.cos(a) * .05 - .035, 0, Math.sin(a) * .05], [Math.cos(a) * .05 + .035, 0, Math.sin(a) * .05], [Math.cos(a) * r, .42 + (k % 2) * .16, Math.sin(a) * r]); }
   const grass = many(parent, tuft.geometry(), 1500, snowy(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide })), false); i = 0;
   for (let k = 0; k < 14000 && i < 1500; k++) { const x = (b() * 2 - 1) * 72, z = 4 + (b() * 2 - 1) * 62, d = inland(x, z); if (d < 2.2 || roadAway(x, z) < 4.6 || Math.abs(z - NEW) < 7 && Math.abs(x) < 36 || Math.hypot(x - YARD[0], z - YARD[1]) < 12.5 || Math.hypot(x - NEAR[0], z - NEAR[1]) < 7.5) continue; const s = .7 + b() * 1.1; grass.put(i++, [x, height(x, z) - .03, z], [s, s * (.7 + b() * .7), s], [0, b() * 6, 0], [0x7d9450, 0x93a05a, 0x6c8a46, 0xa9a968][Math.floor(b() * 4)]); }
-  grass.mesh.count = i; grass.done();
+  grass.mesh.count = i; grass.done(); grass.mesh.name = 'tufts';
 }
 
 function village(parent: T.Object3D) {

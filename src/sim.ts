@@ -59,7 +59,9 @@ export const PLAN = {
   rails: { cost: 72_000, days: 7 }, truss: { cost: 96_000, days: 8 },
 } satisfies Record<string, Job>;
 type Planned = keyof typeof PLAN;
-const ORDER = Object.keys(PLAN) as Planned[];
+/** Showing the Engineer a bad pour and fixing it their way. */
+const FIX: Record<'honeycomb' | 'voids', Job> = { honeycomb: { cost: 6_000, days: 3 }, voids: { cost: 9_000, days: 4 } };
+const UNCAUSEWAY: Job = { cost: 44_000, days: 6 };
 export const WAYS: Record<CraneWay, Job> = {
   drive: { cost: 0, days: 1 }, strip: { cost: 30_000, days: 8 }, barge: { cost: 86_000, days: 3 }, rent: { cost: 118_000, days: 1 },
 };
@@ -67,7 +69,7 @@ export const COVERS = [0, 4_000, 14_000, 48_000];
 export const COLD_BID = [0, 14_000, 48_000];       // What you can allow for winter work in the bid.
 export const SPARE_BID = [0, .03, .06];
 /** What the work costs when it is done right, before the crane, winter, spare money and profit. */
-export const WORK = ORDER.reduce((n, k) => n + PLAN[k].cost + PLAN[k].days * DAILY, 0);
+export const WORK = (Object.values(PLAN) as Job[]).reduce((n, j) => n + j.cost + j.days * DAILY, 0);
 
 /** now: put right before the certificate. later: after it shows. shows: days after the certificate. mark: out of 100 for the bridge. */
 export const DEFECTS: Record<DefectId, { now: number; days: number; later: number; shows: number; mark: number }> = {
@@ -221,7 +223,7 @@ const bare = (): Site => ({ crane: -1, big: 0, barge: 0, dig: 0, rock: 0, footin
 export interface Defect { id: DefectId; day: number; size: number; saved: number; state: 'hidden' | 'fixed' | 'showed'; shown?: number; billed?: number }
 export interface Entry { day: number; what: string; cost: number; days: number; kind: 'good' | 'plain' | 'corner' | 'caught' | 'bad' | 'quiet' }
 export interface Beat { type: 'beat'; what: string; cost: number; days: number; secs: number; to?: Partial<Site>; kind?: Entry['kind']; quiet?: boolean }
-type Item = Beat | { type: 'card'; what: string } | { type: 'choice'; id: ChoiceId } | { type: 'task'; make: () => Task } | { type: 'do'; run: () => void };
+type Item = Beat | { type: 'card'; what: string } | { type: 'choice'; id: ChoiceId } | { type: 'task'; make: () => Task } | { type: 'do'; run: () => void; plan?: Planned[] };
 
 export type EventName = 'pick' | 'open' | 'win' | 'lose' | 'engine' | 'crack' | 'splash' | 'clank' | 'knock' | 'seat' | 'bar' | 'vibe' | 'caught' | 'stamp' | 'storm' | 'show' | 'end' | 'day';
 export type Ending = 'firstclass' | 'poorer' | 'paid' | 'gone' | 'crane' | 'both' | 'fine';
@@ -263,7 +265,7 @@ export class Sim {
   private queue: Item[] = [];
   private rand = random(1);
   private storm = 0;
-  private stage: Planned = 'setup';
+  private now: Item | null = null;                  // What the player is on.
   private beatFrom = { day: 0, spent: 0, site: bare() };
 
   say(name: EventName, data?: number) { this.events.push({ name, data }); }
@@ -305,36 +307,35 @@ export class Sim {
   private look(share = 1) { return this.rand() < Math.min(.97, (this.terms.look + this.caught * .12) * share); }
   private flaw(id: DefectId, size: number, saved: number) { this.defects.push({ id, day: this.today, size, saved, state: 'hidden' }); }
   private work(k: Planned, secs: number, to?: Partial<Site>, over: Partial<Beat> = {}): Beat { return { type: 'beat', what: k, cost: PLAN[k].cost, days: PLAN[k].days, secs, to, quiet: true, ...over }; }
-  private at(k: Planned): Item { return { type: 'do', run: () => { this.stage = k; } }; }
   private first(...items: Item[]) { this.queue.unshift(...items); }
 
   private build() {
     this.queue = [
       this.work('setup', 3),
-      this.at('dig'), { type: 'choice', id: 'crane' },
-      this.work('dig', 3, { dig: 1 }), this.at('clean'), { type: 'choice', id: 'footing' },
-      this.at('cage'), { type: 'choice', id: 'cage' }, this.at('notice'), { type: 'task', make: () => new Bars('abutment', 12, 8) }, { type: 'choice', id: 'short' },
+      { type: 'choice', id: 'crane' },
+      this.work('dig', 3, { dig: 1 }), { type: 'choice', id: 'footing' },
+      { type: 'choice', id: 'cage' }, { type: 'task', make: () => new Bars('abutment', 12, 8) }, { type: 'choice', id: 'short' },
       { type: 'choice', id: 'notice' },
-      this.at('pour'), { type: 'task', make: () => new Pour('abutment', this.terms.pour) }, { type: 'do', run: () => this.poured() },
-      this.at('island'), this.work('island', 5, { island: 1 }), { type: 'do', run: () => this.copied() },
-      this.at('backfill'), { type: 'choice', id: 'backfill' }, this.at('rock'), { type: 'choice', id: 'rock' },
-      this.at('steel'), this.work('steel', 2.2, { towers: 1 }), this.at('levels'), { type: 'task', make: () => new Lift(this.way === 'rent' ? -1 : 1) }, { type: 'do', run: () => this.lifted() },
-      this.work('levels', 1.6, { towers: 0 }), this.at('forms'), this.work('forms', 3.4, { deckForms: 1 }),
-      this.at('chairs'), { type: 'choice', id: 'chairs' }, this.at('ask'), { type: 'task', make: () => new Bars('deck', 20) }, { type: 'do', run: () => this.checked() },
+      { type: 'task', make: () => new Pour('abutment', this.terms.pour) }, { type: 'do', run: () => this.poured(), plan: ['pour', 'strip'] },
+      this.work('island', 5, { island: 1 }), { type: 'do', run: () => this.copied() },
+      { type: 'choice', id: 'backfill' }, { type: 'choice', id: 'rock' },
+      this.work('steel', 2.2, { towers: 1 }), { type: 'task', make: () => new Lift(this.way === 'rent' ? -1 : 1) }, { type: 'do', run: () => this.lifted() },
+      this.work('levels', 1.6, { towers: 0 }), this.work('forms', 3.4, { deckForms: 1 }),
+      { type: 'choice', id: 'chairs' }, { type: 'task', make: () => new Bars('deck', 20) }, { type: 'do', run: () => this.checked() },
       { type: 'choice', id: 'date' },
-      this.at('cover'), { type: 'do', run: () => this.weather() }, { type: 'choice', id: 'cover' },
-      this.at('deck'), { type: 'do', run: () => this.slipped() }, { type: 'task', make: () => new Pour('deck', this.terms.pour) }, { type: 'do', run: () => this.decked() },
-      this.at('cure'), { type: 'choice', id: 'cure' },
-      this.at('rails'), this.work('rails', 3.4, { rails: 1, cover: 0 }), { type: 'card', what: 'open' }, { type: 'do', run: () => { this.site.open = 1; } },
-      this.at('truss'), { type: 'do', run: () => this.clear() },
+      { type: 'do', run: () => this.weather() }, { type: 'choice', id: 'cover' },
+      { type: 'do', run: () => this.slipped() }, { type: 'task', make: () => new Pour('deck', this.terms.pour) }, { type: 'do', run: () => this.decked(), plan: ['deck'] },
+      { type: 'choice', id: 'cure' },
+      this.work('rails', 3.4, { rails: 1, cover: 0 }), { type: 'card', what: 'open' }, { type: 'do', run: () => { this.site.open = 1; } },
+      { type: 'do', run: () => this.clear(), plan: ['truss'] },
       { type: 'do', run: () => this.finish() },
     ];
-    this.record('award', 0, 0); this.course = Math.round((this.price - WORK) / 100) * 100;
+    this.record('award', 0, 0); this.course = this.onCourse;
     this.next();
   }
 
   private next(): void {
-    this.choice = null; this.beat = null; this.card = ''; this.task = null;
+    this.choice = null; this.beat = null; this.card = ''; this.task = null; this.now = null;
     // Bad weather waits for nobody, but it never lands in the middle of a job.
     if (this.storm && this.day >= this.storm && this.queue.length) {
       this.storm = 0; const bad = this.has('rock') ? 14_000 : 0;
@@ -343,6 +344,7 @@ export class Sim {
     }
     const item = this.queue.shift();
     if (!item) return;
+    this.now = item;
     switch (item.type) {
       case 'do': item.run(); if (this.mode !== 'winter' && this.mode !== 'end') this.next(); return;
       case 'card': this.card = item.what; this.enter('card'); return;
@@ -365,8 +367,8 @@ export class Sim {
       case 'cage': return [o('site', PLAN.cage.cost, PLAN.cage.days), o('ready', PLAN.cage.cost + 7_000, PLAN.cage.days - 3)];
       case 'short': return [o('wait', 900, 1), o('call', 0, 0)];
       case 'notice': return [o('give', 0, 1), o('now', 0, 0)];
-      case 'honeycomb': return [o('call', 6_000, 3), o('patch', 900, 0)];
-      case 'voids': return [o('call', 9_000, 4), o('patch', 1_200, 0)];
+      case 'honeycomb': return [o('call', FIX.honeycomb.cost, FIX.honeycomb.days), o('patch', 900, 0)];
+      case 'voids': return [o('call', FIX.voids.cost, FIX.voids.days), o('patch', 1_200, 0)];
       case 'backfill': return [o('layers', PLAN.backfill.cost, PLAN.backfill.days), o('dump', 14_000, 1)];
       case 'rock': return [o('full', PLAN.rock.cost, PLAN.rock.days), o('short', 10_000, 1)];
       case 'chairs': return [o('close', PLAN.chairs.cost, PLAN.chairs.days), o('wide', 900, 0)];
@@ -419,7 +421,7 @@ export class Sim {
 
       case 'honeycomb.call': case 'voids.call': this.first(beat(c === 'voids' ? 'voidcall' : 'honeycall', 1.8, undefined, 'good'), run(() => this.say('stamp'))); break;
       case 'honeycomb.patch': case 'voids.patch': {
-        const deck = c === 'voids', size = clamp(this.missing, .5, 1.6), saved = deck ? 9_000 + 4 * DAILY : 6_000 + 3 * DAILY;
+        const deck = c === 'voids', size = clamp(this.missing, .5, 1.6), fix = FIX[deck ? 'voids' : 'honeycomb'], saved = fix.cost + fix.days * DAILY;
         this.missing = 0;
         this.first(beat(deck ? 'voidpatch' : 'honeypatch', .9, undefined, 'corner'), ...(this.look(.8) ? nabbed(deck ? 'voidpatch!' : 'honeypatch!', deck ? 16_000 : 11_000, deck ? 5 : 4) : [run(() => this.flaw(deck ? 'voids' : 'honeycomb', size, saved))]));
         break;
@@ -463,7 +465,7 @@ export class Sim {
       { type: 'beat', what: 'salvage', cost: 128_000, days: 18, secs: 3, to: { salvage: 1 }, kind: 'bad' }, { type: 'card', what: 'salvage' });
   }
   private poured() {
-    const p = this.last as Pour; this.site.wall = 1; this.stage = 'strip';
+    const p = this.last as Pour; this.site.wall = 1;
     this.pay(PLAN.pour.cost, PLAN.pour.days); this.record('pour', PLAN.pour.cost, 1);
     const bad = p.holes > .1; this.missing = bad ? p.holes * 2.6 : 0;
     this.first(...this.due_('poured'), this.work('strip', 2.4, { forms: 0 }), { type: 'card', what: bad ? 'honeyseen' : 'smooth' }, ...(bad ? [{ type: 'choice', id: 'honeycomb' } as Item] : []));
@@ -505,14 +507,14 @@ export class Sim {
     });
   }
   private decked() {
-    const p = this.last as Pour; this.site.deck = 1; this.stage = 'cure';
+    const p = this.last as Pour; this.site.deck = 1;
     this.pay(PLAN.deck.cost, PLAN.deck.days); this.record('deck', PLAN.deck.cost, 1);
     const bad = p.holes > .1; this.missing = bad ? p.holes * 2.6 : 0;
     this.first(...this.due_('decked'), { type: 'card', what: bad ? 'voidseen' : 'decksmooth' }, ...(bad ? [{ type: 'choice', id: 'voids' } as Item] : []));
   }
   private winterOut() { this.waited = true; this.approved = false; this.due += SPRING - this.day; this.day = SPRING; }
   private clear() {
-    this.first(this.site.fallen ? { type: 'beat', what: 'uncauseway', cost: 44_000, days: 6, secs: 3, to: { causeway: 0 } } : { type: 'beat', what: 'truss', cost: PLAN.truss.cost, days: PLAN.truss.days, secs: 4, to: { truss: 0 } });
+    this.first(this.site.fallen ? { type: 'beat', what: 'uncauseway', ...UNCAUSEWAY, secs: 3, to: { causeway: 0 } } : { type: 'beat', what: 'truss', cost: PLAN.truss.cost, days: PLAN.truss.days, secs: 4, to: { truss: 0 } });
   }
   private finish() {
     if (this.defects.some(d => d.state === 'hidden')) this.first({ type: 'choice', id: 'certificate' });
@@ -591,18 +593,24 @@ export class Sim {
   /** Lay a bar at u (0..1), or the next one. */
   bar(u?: number) { const k = this.task; if (this.mode === 'task' && k?.kind === 'bars' && (u === undefined ? k.next() : k.lay(u))) this.say('bar', k.count); }
 
-  /** What doing the rest of the job right would still cost, so the player can see where the money is heading.
-   *  It leaves the crane out on purpose. Nobody has told the player that getting it over costs anything. */
+  /** What doing the rest of the job right would still cost, so the player can see where the money is heading. It adds up what
+   *  is left in the running order. It leaves the crane out on purpose: nobody has told the player that getting it over costs anything. */
   get toGo() {
-    if (this.mode === 'winter' || this.mode === 'end' || this.certificate) return 0;
-    const i = ORDER.indexOf(this.stage); let n = 0;
-    for (let j = i; j < ORDER.length; j++) {
-      const k = ORDER[j]; if (k === 'storm' ? !this.storm : k === 'setup') continue;
-      if (k === 'truss' && this.site.fallen) { n += 44_000 + 6 * DAILY; continue; }
-      n += PLAN[k].cost + PLAN[k].days * DAILY;
+    const of = (j: Job) => j.cost + j.days * DAILY, planned = (k: Planned) => k === 'truss' && this.site.fallen ? of(UNCAUSEWAY) : of(PLAN[k]);
+    const item = (i: Item) => i.type === 'beat' ? of(i) : i.type === 'choice' ? of(this.right(i.id, i === this.now)) : i.type === 'do' ? (i.plan ?? []).reduce((n, k) => n + planned(k), 0) : 0;
+    return (this.now && this.now.type === 'choice' ? item(this.now) : 0) + this.queue.reduce((n, i) => n + item(i), 0) + (this.storm ? of(PLAN.storm) : 0);
+  }
+  /** The price of doing one step properly: as planned while it is still ahead, as it stands once the player is on it. */
+  private right(id: ChoiceId, now: boolean): Job {
+    switch (id) {
+      case 'crane': case 'certificate': return { cost: 0, days: 0 };
+      case 'short': return now ? { cost: 900, days: 1 } : { cost: 0, days: 0 };
+      case 'footing': return PLAN.clean;
+      case 'honeycomb': return FIX.honeycomb; case 'voids': return FIX.voids;
+      case 'date': return now && closed(this.day) && !this.approved ? { cost: 4_000 + COVERS[3] - PLAN.cover.cost, days: 7 } : PLAN.ask;
+      case 'cover': return { cost: now ? COVERS[this.asks] : this.approved ? COVERS[3] : PLAN.cover.cost, days: 0 };
+      default: return PLAN[id];
     }
-    if (this.storm && i > ORDER.indexOf('storm')) n += PLAN.storm.cost + PLAN.storm.days * DAILY;
-    return n;
   }
   get onCourse() { return Math.round((this.left - this.toGo) / 100) * 100; }
 }

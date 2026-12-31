@@ -10,7 +10,11 @@ const snap = async name => { n++; if (!want || want.some(w => name.includes(w)))
 await page.evaluate(() => job.advance(2)); await snap('title');
 await page.click('#title .btn'); await page.evaluate(() => job.advance(.3)); await snap('levels'); await page.click(`[data-l=${level}]`); await page.evaluate(() => job.advance(3)); await snap('desk');
 await page.click('[data-papers]'); await page.click('[data-tab=permit]'); await snap('permit'); await page.click('.shut');
-await page.click(`[data-v=${who === 'drive' ? 'drive' : 'strip'}]`); await page.click('[data-send]'); await page.evaluate(() => job.advance(6)); await snap('letting'); await page.click('.sheet .btn');
+await page.click(`[data-v=${who === 'drive' ? 'drive' : 'strip'}]`); 
+for (let m = 7, won = false; !won; m -= 1.5) {      // Shave the margin until the job is won.
+  if (m < 0) throw new Error('lost every letting');
+  await page.fill('#margin', String(m)); await page.click('[data-send]'); await page.evaluate(() => job.advance(6)); won = await page.evaluate(() => job.sim.won); await snap(won ? 'letting' : 'lost-letting'); await page.click('.sheet .btn'); if (!won) await page.evaluate(() => job.advance(.5));
+}
 const PICK = { careful: { crane: 'strip', footing: 'clean', cage: 'site', short: 'wait', notice: 'give', honeycomb: 'call', voids: 'call', backfill: 'layers', rock: 'full', chairs: 'close', cure: 'seven', certificate: 'tell' }, rushed: { crane: 'barge', footing: 'mud', cage: 'ready', short: 'call', notice: 'now', honeycomb: 'patch', voids: 'patch', backfill: 'dump', rock: 'short', chairs: 'wide', cure: 'three', certificate: 'sign' } };
 PICK.drive = { ...PICK.careful, crane: 'drive' }; PICK.rent = { ...PICK.careful, crane: 'rent' };
 for (let i = 0; i < 900; i++) {

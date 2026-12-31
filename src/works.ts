@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { C, Parts, group, many, pebble, randomSequence, type XYZ } from './art.ts';
+import { C, Parts, group, many, pebble, randomSequence, snowy, type XYZ } from './art.ts';
 import { height } from './land.ts';
 import { BEAM, CAUSEWAY, DECK, HALF, NEW, ROAD, WALL, type XZ } from './places.ts';
 import { Lift, clamp, type Bars, type DefectId, type Pour, type Sim } from './sim.ts';
@@ -42,9 +42,20 @@ function truss(parent: T.Object3D) {
 }
 
 // ------------------------------------------------------------------ one abutment of the new bridge
+/** The bank as it was, laid over the low ground and coloured like the shore around it. Digging sinks it away. */
+function bank(parent: T.Object3D, s: 1 | -1) {
+  const n = 44, m = 34, pos: number[] = [], col: number[] = [], idx: number[] = [], r = randomSequence(s + 60), c = new T.Color(), grass = new T.Color(0x84915a), dirt = new T.Color(0x9b9682), weed = new T.Color(C.weed), smooth = (a: number, b: number, v: number) => ease((v - a) / (b - a));
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+    const a = 13.5 + i / n * 15.5, z = NEW - 8.2 + j / m * 16.4, base = height(s * a, z), lump = .16 * Math.sin(a * 1.7 + z * .9) + .1 * Math.sin(a * .8 - z * 2.1), in_ = smooth(14.2, 19.6, a) * (1 - smooth(23.5, 28.6, a)) * (1 - smooth(4.2, 8, Math.abs(z - NEW))), y = base + in_ * Math.max(0, 2.05 + lump - base * .35), v = .9 + r() * .2;
+    pos.push(s * a, in_ < .015 ? base - .25 : y + .02, z); c.copy(weed).lerp(dirt, smooth(.55, 1.05, y)).lerp(grass, smooth(1.2, 1.9, y + lump * 2)); col.push(c.r * v, c.g * v, c.b * v);
+  }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; s > 0 ? idx.push(a, d, b, b, d, e) : idx.push(a, b, d, b, e, d); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new T.Mesh(g, snowy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .97 }), true)); mesh.receiveShadow = true; mesh.castShadow = true; parent.add(mesh); return mesh;
+}
 function abutment(parent: T.Object3D, s: 1 | -1) {
   const g = group(parent), x = (a: number) => s * a, p = new Parts();
-  const mound = group(g, 0, .28, 0); p.bank(0x8a8f68, 18.4, 23.5, NEW - 3.4, NEW + 3.4, 1.7, 0, { x0: 4.4, x1: 3.4, z: 3.6 }); { const m = p.make(mound); if (s < 0) { m.scale.x = -1; (m.material as T.Material) = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: T.DoubleSide }); } }
+  const mound = bank(g, s);
   const spoil = group(g, x(25.5), 1, NEW + (s < 0 ? 8.5 : 9)); p.rock(C.earth, [0, 0, 0], [2.4, 1.3, 2], 1).rock(0x6d573f, [1.6, -.2, .8], [1.6, .9, 1.4], 2).rock(C.mud, [-1.5, -.2, -.5], [1.4, .8, 1.3], .4); p.make(spoil);
   const mud = group(g), r = randomSequence(8);
   p.box(C.mud, [x(19.1), .33, NEW], [3.6, .14, 8]); for (let i = 0; i < 26; i++) p.shape(pebble, i % 3 ? C.mud : 0x6b5a45, [x(17.6 + r() * 3), .41, NEW - 3.7 + r() * 7.4], [.2 + r() * .3, .09, .2 + r() * .25], [0, r() * 6, 0]); p.make(mud);
@@ -67,7 +78,6 @@ export function works(scene: T.Scene) {
   const cells = many(scene, new T.BoxGeometry(1, 1, 1), 36), stones = many(scene, pebble, 36 * 9), sr = randomSequence(41), scatter = Array.from({ length: 36 * 9 }, () => [sr(), sr(), sr()]);
   const isleCage = group(scene); for (let i = 0; i < N; i++) for (const d of [.12, .9]) p.tube(C.rebar, [FACE + d, WALL.base, NEW - 2.75 + i * .5], [FACE + d, d < .5 ? 2.25 : 3.6, NEW - 2.75 + i * .5], .03, .03, 5); for (let k = 0; k < 6; k++) p.tube(C.rebar, [FACE + .9, 1.4 + k * .42, NEW - 2.9], [FACE + .9, 1.4 + k * .42, NEW + 2.9], .025, .025, 5); p.make(isleCage);
   const isleWall = group(scene, 0, WALL.base, 0); p.box(C.concrete, [FACE + .55, .6, NEW], [1.1, 1.2, 6]).box(C.concrete, [FACE + .9, 1.87, NEW], [.4, 1.36, 6]); p.make(isleWall);
-  for (const s of [-1, 1]) { const w = s < 0 ? main.footing : isle.footing; void w; }
   const wings = [main, isle].map((a, k) => { const s = k ? 1 : -1, w = group(a.g); for (const z of [-1, 1]) p.box(C.concrete, [s * (HALF + 1.9), 2.3, NEW + z * 3.05], [2.8, 2.6, .32], [0, s * z * .16, 0]); p.make(w); return w; });
 
   // ---------------------------------------------------------------- behind and in front of the walls
@@ -116,12 +126,17 @@ export function works(scene: T.Scene) {
   mark('cure', q => { for (let i = 0; i < 90; i++) q.box([0x9a968a, 0xa5a196][i % 2], [-HALF + 1 + mr() * 35, ROAD + .01, NEW - 2.1 + mr() * 4.2], [.15 + mr() * .6, .015, .1 + mr() * .4], [0, mr() * 3, 0]); });
   mark('voids', q => { for (let i = 0; i < 9; i++) { const x = -9 + i * 2.3; q.box(0x8d4a20, [x, DECK.y + .06, NEW + 2.51], [.12, .36, .03]).box(0x74381a, [x + .2, DECK.y + .02, NEW + 2.51], [.08, .5, .03]).box(0x3c3a36, [x + .1, DECK.y + .12, NEW + 2.515], [.6, .1, .02]); } });
   mark('chairs', q => { for (let i = 0; i < 17; i++) q.box(0x4a4038, [-HALF + 3 + i * 1.9, ROAD + .012, NEW], [.05, .02, 4.2], [0, (mr() - .5) * .05, 0]).box(0x9a5a2c, [-HALF + 3.1 + i * 1.9, ROAD + .01, NEW - 1 + mr() * 2], [.18, .015, .9]); });
-  mark('rock', q => { q.box(0x3f3225, [-16.4, .35, NEW + 3.4], [3.6, 1.5, 4.6], [0, .2, .5]); for (let i = 0; i < 16; i++) q.rock(C.earth, [-15.5 + mr() * 4, -.1 + mr() * .3, NEW + 2 + mr() * 5], [.4, .3, .4], mr() * 6); });
+  mark('rock', q => { for (let i = 0; i < 26; i++) q.shape(pebble, [0x4d3d2c, 0x5a4833, 0x423526][i % 3], [-17.7 + mr() * 1.5, .5 + mr() * .7, NEW + .4 + mr() * 4.4], [.55 + mr() * .4, .5, .6 + mr() * .5], [mr(), mr() * 6, 0]); for (let i = 0; i < 20; i++) q.shape(pebble, i % 3 ? C.earth : C.rock, [-16.4 + mr() * 4.5, -.05 + mr() * .35, NEW + 1 + mr() * 6], [.3 + mr() * .3, .22, .3 + mr() * .2], [0, mr() * 6, 0]); });
+
+  // Gaps along the underside of the deck, where nobody worked the concrete.
+  const gaps = many(scene, pebble, 30 * 5), gr = randomSequence(23), gapAt = Array.from({ length: 150 }, () => [gr(), gr(), gr()]);
+  const tilt = (o: T.Object3D, by: number) => { o.rotation.z = by; const x = -HALF, y = WALL.base, c = Math.cos(by), n = Math.sin(by); o.position.set(x - x * c + y * n, y - x * n - y * c, 0); };
 
   const cement = new T.Color(C.concrete), rough = new T.Color(0x77756c), fresh = new T.Color(0x86877f), hue = new T.Color();
   let fall = 0, lay = Array(N).fill(false) as boolean[], holesWall: number[] = Array(36).fill(1), holesDeck: number[] = Array(30).fill(1);
   return {
-    wallHoles: () => holesWall.filter(v => v < 1).length,
+    /** The middle of the worst stretch of deck, for the camera. */
+    gap() { const bad = holesDeck.flatMap((v, i) => v < 1 ? [i] : []); return bad.length ? -HALF + (bad[bad.length >> 1] + .5) * L / 30 : 0; },
     /** Draw the works exactly as the rules say they stand. */
     draw(s: Sim, dt: number, time: number) {
       const w = s.site, k = s.task, bar = k?.kind === 'bars' ? k as Bars : null, pour = k?.kind === 'pour' ? k as Pour : null, lift = k?.kind === 'lift' ? k as Lift : null;
@@ -135,7 +150,7 @@ export function works(scene: T.Scene) {
       // The two abutments.
       const isl = w.island;
       for (const [a, dig, bed, foot, back, front] of [[main, w.dig, w.rock, w.footing, w.forms > .1, w.forms > .9 && !pour], [isle, part(isl, 0, .2), isl > .2 ? 1 : 0, part(isl, .25, .35), isl > .4 && isl < .93, isl > .55 && isl < .93]] as [typeof main, number, number, number, boolean, boolean][]) {
-        a.mound.scale.y = Math.max(.001, 1 - dig); a.mound.visible = dig < .98; a.spoil.visible = dig > .3; a.spoil.scale.setScalar(Math.max(.01, dig) * (a === main ? 1 - w.fill * .8 : 1 - w.fill * .8));
+        a.mound.position.y = -2.6 * dig; a.mound.visible = dig < .98; a.spoil.visible = dig > .3; a.spoil.scale.setScalar(Math.max(.01, dig) * (a === main ? 1 - w.fill * .8 : 1 - w.fill * .8));
         a.mud.visible = dig > .5 && bed < .95; a.bed.visible = bed > .05 && dig > .5; a.footing.visible = foot > .01; a.footing.scale.y = Math.max(.01, foot); a.back.visible = back; a.front.visible = front;
       }
       wings[0].visible = w.fill > .05 || w.island > .9; wings[1].visible = isl > .92;
@@ -163,7 +178,7 @@ export function works(scene: T.Scene) {
       const set = lift ? lift.n : w.deckForms > 0 || s.diary.some(d => d.what === 'levels') || s.beat?.what === 'levels' || (['knocks', 'lifted'].includes(s.card)) ? 3 : 0;
       for (let i = 0; i < 3; i++) { const slot = lift ? lift.from > 0 ? i : 2 - i : i, g = sections[slot], hanging = lift && i === lift.n && lift.rest <= 0; g.visible = i < set || !!hanging; g.position.set(hanging ? lift!.x : Lift.SEATS[slot], BEAM.y + (hanging ? lift!.y : 0), NEW); g.rotation.z = hanging ? clamp(lift!.sway * .05, -.06, .06) : 0; }
       // Deck.
-      const forms = s.site.deck >= 1 && !pour && !['decksmooth', 'voidseen'].includes(s.card) ? 0 : w.deckForms * 10;
+      const forms = s.site.deck >= 1 && !pour && s.card !== 'decksmooth' ? 0 : w.deckForms * 10;
       for (let i = 0; i < 10; i++) { const on = clamp(forms - i, 0, 1); deckForms.put(i, [-HALF + (i + .5) * L / 10, DECK.y + (1 - ease(on)) * 2, NEW], on > 0 ? 1 : .0001); } deckForms.done(); deckForms.mesh.visible = forms > 0;
       for (let i = 0; i < M; i++) { const on = bar?.where === 'deck' ? bar.placed[i] : w.deckBars >= 1; matDrop[i] = on ? Math.min(1, matDrop[i] + dt * 4) : 0; mats.put(i, [-HALF + (i + .5) * L / M, DECK.y + (1 - ease(matDrop[i])) * 2, NEW], matDrop[i] > 0 ? 1 : .0001); } mats.done(); mats.mesh.visible = w.deck < 1;
       if (pour?.where === 'deck') holesDeck = pour.vib; else if (w.deck === 0) holesDeck = Array(30).fill(1);
@@ -175,12 +190,14 @@ export function works(scene: T.Scene) {
       }
       slab.done(); grit.done(); slab.mesh.visible = wet > 0; grit.mesh.visible = !!pour && wet > 0;
       const curing = s.beat?.what === 'seven' || s.beat?.what === 'three', c = Math.round(w.rails > .05 ? 0 : w.cover);
-      burlap.visible = (curing || c > 0) && w.deck >= 1 && w.rails < .05; tarp.visible = burlap.visible && (c === 1 || c === 2); blanket.visible = burlap.visible && c === 2; if (tarp.visible) burlap.visible = false; tent.visible = (burlap.visible || !!pour && s.approved) && (c === 3 || !!pour && s.approved);
+      burlap.visible = (curing || c > 0) && w.deck >= 1 && w.rails < .05; const under = /^void/.test(s.choice ?? s.beat?.what ?? s.card); tarp.visible = burlap.visible && (c === 1 || c === 2) && !under; blanket.visible = burlap.visible && c === 2 && !under; if (tarp.visible || under) burlap.visible = false; tent.visible = (burlap.visible || !!pour && s.approved) && (c === 3 || !!pour && s.approved);
       if (pour) tent.visible = false;
       for (let i = 0; i < 10; i++) { const on = clamp(w.rails * 10 - i, 0, 1); rails.put(i, [-HALF + (i + .5) * L / 10, ROAD + (1 - ease(on)) * 1.5, NEW], on > 0 ? 1 : .0001); } rails.done(); rails.mesh.visible = w.rails > 0;
       approach.visible = w.rails > .5; cause.visible = w.causeway > .01; cause.scale.y = Math.max(.01, ease(w.causeway)); detour.visible = w.causeway > .5;
       for (const d of Object.keys(marks) as DefectId[]) marks[d].visible = s.defects.some(x => x.id === d && x.state === 'showed');
-      main.g.rotation.z = marks.footing.visible ? .02 : 0; void time;
+      const open = under || s.defects.some(d => d.id === 'voids' && d.state !== 'fixed'), filled = /^voidpatch/.test(s.beat?.what ?? s.card) || !under; gaps.mesh.visible = open && w.deck >= 1;
+      if (gaps.mesh.visible) { for (let i = 0; i < 150; i++) { const [a, b, d] = gapAt[i], cell = Math.floor(i / 5), size = holesDeck[cell] < 1 ? .16 + d * .2 : .0001, edge = i % 5 < 3; gaps.put(i, [-HALF + (cell + a) * L / 30, edge ? DECK.y + .02 + b * .1 : DECK.y - .005, edge ? NEW + DECK.width / 2 : NEW + 1.95 + b * .5], size < .01 ? size : edge ? [size, size * .5, .035] : [size, .03, size], [0, edge ? 0 : a * 6, edge ? (a - .5) * .5 : 0], filled ? 0xc2beb0 : i % 4 ? 0x3d3933 : 0x6f6a5f); } gaps.done(); }
+      const lean = marks.footing.visible ? -.05 : 0; for (const o of [main.g, cells.mesh, stones.mesh, marks.footing, marks.honeycomb]) tilt(o, lean); void time;
     },
   };
 }

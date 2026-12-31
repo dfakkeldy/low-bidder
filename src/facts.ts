@@ -57,7 +57,7 @@ export const STORY: Real[] = [
 ];
 export const MADE_UP = [
   'You, your crew, the Engineer, the inspector and the other bidders are invented.',
-  'Every price, every length of time and every chance of being caught is invented. The total is set near the size of the real contract, which was awarded at $1,465,796.',
+  'Every price, every length of time and every chance of being caught is invented. The total is set near $1,465,796, the province’s May 2020 award for a bridge replacement in Guysborough County. It fits this bridge by date and place, but the record doesn’t name it.',
   'How the new bridge gets built here is a teaching version. We don’t know how the real one was built, or whether it has a concrete deck.',
   'The rules are quoted from today’s provincial manual, the January 2026 edition. The real job was in 2020.',
   'Faults show up in one winter here so that you can see them. In life, some take years.',

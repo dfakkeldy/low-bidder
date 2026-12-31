@@ -1,6 +1,6 @@
 // The rules, checked without a picture: real numbers stay real, gates hold, every ending can happen, nobody gets stuck.
 import assert from 'node:assert/strict';
-import { BRIDGE, Cross, DAILY, LEVELS, LIMIT, LOADS, NOV15, Pour, RIG_ALL, SPRING, Sim, STILL, bidOf, closed, coverFor, dateOf, dayOf, normalLow, random } from '../src/sim.ts';
+import { BRIDGE, Cross, DAILY, LEVELS, LIMIT, LOADS, NOV15, Pour, RIG_ALL, SPRING, Sim, STILL, WORK, bidOf, closed, coverFor, dateOf, dayOf, normalLow, random } from '../src/sim.ts';
 import { CAREFUL, RUSHED, input, play, turn } from './drive.mjs';
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
@@ -37,6 +37,13 @@ test('a careful player ends with a sound bridge at every level, and never loses 
     const { s } = play({ level, seed, watch }); note(s); books(s);
     assert.equal(s.result.bridge, 100); assert.equal(s.cut, 0); assert.equal(s.caught, 0); assert.equal(s.defects.length, 0);
     endings[s.result.ending] = (endings[s.result.ending] ?? 0) + 1;
+  }
+});
+test('the forecast is honest: it starts at the bid, moves only for a reason, and ends at the real profit', () => {
+  for (const level of Object.keys(LEVELS)) for (let seed = 0; seed < 30; seed++) for (const crane of ['strip', 'drive', 'barge']) {
+    let first = null, last = 0, moves = 0;
+    const { s } = play({ level, seed, player: { crane }, watch: (s, at) => { if (at === 'choice:crane') first ??= s.course; if (s.mode === 'beat' || s.mode === 'letting') return; if (s.course !== last) moves++; last = s.course; if (at === 'card:fell') assert.ok(s.course < first - 200_000, 'the collapse shows at once'); } });
+    assert.equal(first, Math.round((s.price - WORK) / 100) * 100); assert.ok(Math.abs(last + s.late - s.result.profit - s.late) <= 100 + s.late, `${last} against ${s.result.profit}`); assert.ok(moves <= 7, moves + ' moves');
   }
 });
 test('driving the whole rig over always costs more than any other way', () => {
