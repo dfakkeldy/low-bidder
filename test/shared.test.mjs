@@ -55,7 +55,7 @@ for (const { job, how } of ALL) {
   test(`${name}: a sharp reader can find it in the folder, with every rule quoted`, () => {
     const s = job.rules(); s.begin('foreman', 1); let all = '';
     for (const p of W.papers) { const page = W.paper(s, p.id); good(page, `${name} paper ${p.id}`); good(p.tab, name); good(p.title, name); all += page; if (p.id === how.look.tab) assert.match(page.replace(/<[^>]+>/g, ' '), how.look.find); }
-    assert.ok(W.papers.some(p => p.id === how.look.tab));
+    assert.ok(W.papers.some(p => p.id === how.look.tab)); for (const id of ['award', 'warranty']) assert.ok(F.clauses[id], `${name} has no ${id} clause, and the engine shows one`);
     for (const [id, c] of Object.entries(F.clauses)) { assert.ok(all.includes(c.quote) || all.includes(esc(c.quote)), `${name}: rule ${id} is in no page of the folder`); assert.ok(F.sources[c.source], id); assert.ok(c.ref); if (c.source === 'spec') assert.match(c.ref, /^Div \d+, Sec \d+A?, [\d.]+$/, id); }
   });
   test(`${name}: every real event has a dated source`, () => {

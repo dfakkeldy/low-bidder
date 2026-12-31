@@ -17,6 +17,7 @@ sound.muted = store.get('muted') === '1' || query.has('mute');
 document.getElementById('wait')?.remove();
 function broken(e: unknown): never { stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>'; throw e; }
 let world: World;
+sound.own = job.sounds ?? {};
 try { world = new World(canvas); world.load(job, sim); } catch (e) { broken(e); }
 const still = matchMedia('(prefers-reduced-motion: reduce)'); world.calm = still.matches; still.addEventListener('change', () => world.calm = still.matches);
 
@@ -28,7 +29,7 @@ let nudge = 0, nudged: Held | null = null; const calm = () => { clearTimeout(nud
 const letGo = () => { calm(); for (const k in held) held[k as Held] = false; spot = null; };
 /** A new game on the same job, or on another one. */
 function fresh() { const tries = sim.tries; sim = job.rules(); sim.tries = tries; }
-function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); try { world.load(job, sim); } catch (e) { broken(e); } stale = true; }
+function load(next: Job) { if (next === job) return; job = next; sim = job.rules(); try { world.load(job, sim); } catch (e) { broken(e); } sound.own = job.sounds ?? {}; stale = true; }
 /** Once what's on the page has been painted. Building a place can hold a phone up for a moment. */
 const painted = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
 const hud = new Hud(stage, now, {
@@ -51,30 +52,32 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); world.zoom(Math.exp(
 function touch(p: Spot, down: boolean) { const how = sim.task?.touch; if (how === 'tap' || how === 'press' && down) sim.tap(p); else if (how === 'hold') spot = p; }
 const KEYS: Record<string, Held> = { ' ': 'hold', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
 /** A key on a hands-on job. Down holds unless the job steers up and down. With nothing to hold, Space and the right arrow tap. */
-function work(key: Held, repeat: boolean) {
-  const has = (act: string) => job.words.task(sim, sim.task!).keys.some(k => k.act === act);
-  if ((key === 'up' || key === 'down') && !has(key)) { if (key === 'up') return; key = 'hold'; }
+function work(name: string, repeat: boolean) {
+  let key = KEYS[name]; const has = (act: string) => job.words.task(sim, sim.task!).keys.some(k => k.act === act), on = document.activeElement;
+  if ((key === 'up' || key === 'down') && !has(key)) { if (name !== 'ArrowDown') return; key = 'hold'; lent = true; }
+  // Somebody tabbing between the buttons means the one they are on.
+  if (name === ' ' && on instanceof HTMLElement && on.matches('[data-k=tap]:focus-visible')) { if (!repeat) sim.tap(undefined, on.dataset.id); return; }
   if (sim.task!.tap && !has(key) && (key === 'hold' && !has('hold') || key === 'right')) { if (!repeat || key === 'right') sim.tap(); } else held[key] = true;
 }
-let spaceAtWork = false;                            // Space went down during a hands-on job.
+let spaceAtWork = false, lent = false;              // Space went down during a hands-on job. The down arrow is standing in for hold.
 addEventListener('keydown', e => {
   sound.wake(); if (e.metaKey || e.ctrlKey || e.altKey) return;
   // A key still held when a card comes up must not press the card's button.
   if (e.repeat && (e.key === 'Enter' || e.key === ' ' && (sim.mode !== 'task' || hud.reading))) { e.preventDefault(); return; }
   if (e.key === ' ' && !e.repeat) spaceAtWork = sim.mode === 'task' && !hud.reading;
-  if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); work(KEYS[e.key], e.repeat); return; }
+  if (sim.mode === 'task' && !hud.reading && KEYS[e.key]) { e.preventDefault(); work(e.key, e.repeat); return; }
   if (!e.repeat) hud.press(e.key);
 });
-addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } const k = KEYS[e.key]; if (k) held[k] = false; if (k === 'down') held.hold = false; });
+addEventListener('keyup', e => { if (e.key === ' ' && spaceAtWork) { e.preventDefault(); spaceAtWork = false; } const k = KEYS[e.key]; if (k) held[k] = false; if (k === 'down' && lent) lent = held.hold = false; });
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { letGo(); sound.rest(document.hidden); });
 
 // ------------------------------------------------------------------ time
 let w = 0, h = 0, last = 0, stale = true; const best = Math.min(devicePixelRatio || 1, 2); world.scale = best;
 const fit = () => { w = innerWidth; h = innerHeight; world.resize(w, h); stale = true; }; addEventListener('resize', fit); fit();
-let mode = sim.mode;
+let mode = sim.mode, task = sim.task;
 function tick(dt: number, i = input()) {
   if (!hud.reading) sim.step(dt, i);
-  if (sim.mode !== mode) { mode = sim.mode; letGo(); if (mode === 'end') results.keep(job.id, sim); }
+  if (sim.mode !== mode || sim.task !== task) { mode = sim.mode; task = sim.task; letGo(); if (mode === 'end') results.keep(job.id, sim); }
   for (const e of sim.events.splice(0)) { sound.event(e.name, e.data); world.event(e.name, sim); if (e.name === 'crack' && !world.calm) navigator.vibrate?.(200); }
   hud.update(); sound.frame(sim, dt, hud.reading);
   // Nothing moves behind the paperwork, so there is nothing new to draw.

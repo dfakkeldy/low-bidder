@@ -1,5 +1,6 @@
 // What a job owns. Each one lives in its own folder under src/jobs and gets one line in src/board.ts.
 // The engine never asks which job it is running: whatever differs between jobs comes through here.
+import type { Voice } from './sound.ts';
 import type { Place, Stage } from './stage.ts';
 import type { Beat, Defect, Entry, Sim, Task } from './sim.ts';
 
@@ -8,7 +9,7 @@ export interface Clause { ref: string; about: string; quote: string; source: str
 /** One line of the real story, with where it came from. */
 export interface Real { text: string; from: string; url: string }
 export interface Facts {
-  clauses: Record<string, Clause>;
+  clauses: Record<string, Clause>;                 // There must be an `award` and a `warranty`: the letting and the winter show them.
   /** Every document quoted: its name in full, and the words on the button that opens a rule from it. */
   sources: Record<string, { name: string; read: string }>;
   story: Real[]; madeUp: string[];
@@ -54,6 +55,7 @@ export interface Job<S extends Sim = Sim> {
   rules(): S;                                      // A new game, on the title page.
   words: Words<S>; facts: Facts;
   place(stage: Stage): Place<S>;                   // Build the picture. Called when the job is picked.
+  sounds?: Record<string, (v: Voice, data: number) => void>;           // The job's own sounds, by event name.
 }
 
 /** Where a finger points along the work: u from 0 to 1, and v from 0 to 1 across it. */
