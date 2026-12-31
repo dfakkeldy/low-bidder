@@ -1,5 +1,5 @@
 // Looks over the job board in the built game: node --experimental-strip-types test/board.mjs [folder for the pictures]
-// 1, 2, 4 and 6 cards at five sizes, the way there and back by mouse and keyboard, a drive to another site, and a browser that won't keep anything.
+// 1, 2, 4 and 6 cards at six sizes, the way there and back by mouse and keyboard, a drive to another site, and a browser that won't keep anything.
 // The first job is real. The others are the same site under made-up names, put up by this test, so they are never in the game.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';

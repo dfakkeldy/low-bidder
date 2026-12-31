@@ -6,6 +6,10 @@ A bridge-building game for phones and desktops. It's a showpiece that also teach
 
 You win by bidding low. Then every rule you skimmed comes back as a cost. Nothing in the game is a trick: every trouble was written in the paperwork before you put the price in.
 
+## The job board
+
+Every job is on the board, and every one is open from the start. A card gives the bridge, the place and one line about the work. It never names or hints at the trap until the job has been finished once. After that the trap is the card's title, with the best result under it. Best means the most truss bays, then the higher profit.
+
 ## What a level is
 
 1. **The desk.** Read the paperwork, or don't. Pick a way to do the hard part, how much to allow for winter, how much to keep spare, and your profit.
@@ -39,7 +43,7 @@ The picture shows the state of the job. If you skipped something, it's there to 
 
 ## Rules for code
 
-- TypeScript, three.js and nothing else. One HTML file. No network, no accounts, nothing stored but the sound setting.
+- TypeScript, three.js and nothing else. One HTML file. No network and no accounts. All it stores is the sound setting and the best result for each job, kept in the browser and sent nowhere. It plays the same if the browser won't keep them.
 - `src/engine` is shared, and never names a job. Everything a job owns is in its own folder in `src/jobs`.
 - A job's `sim.ts` never touches the picture, the sound or the browser. Its `place.ts` reads the game and draws it.
 - The same seed plays the same game.

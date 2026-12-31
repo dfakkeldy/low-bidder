@@ -39,7 +39,8 @@ It has to work with a mouse, a finger and a keyboard, and with the sound off. On
 ## The words (`words.ts`)
 
 - Card ids ending in `!` are stamped Rejected.
-- `pitch` is on the job board. It never gives the trap away.
+- `name`, `place` and `pitch` are on the job board from the start. They never give the trap away. `trap` is the card's title once the job has been finished. Start `place` with the bridge's name and a comma, and the board won't say it twice.
+- `marked` is the titles of the bridge's mark and the third mark, the same ones `marks()` gives. The board shows them.
 - `warn` on a choice is the foreman speaking, on Apprentice only.
 - Every rule quoted anywhere must also be on a page of the folder. Two are always shown, so there must be a clause called `award` (who wins the bid) and one called `warranty`.
 
@@ -61,5 +62,6 @@ Sources first. A quote is copied, not retyped, and `tools/quotes.mjs` checks eac
 `npm test` finds the new files by itself. Then:
 
 - `node --experimental-strip-types test/play.mjs --job=<id>` plays it with a mouse, a finger, a phone on its side and a keyboard.
+- `node --experimental-strip-types test/board.mjs` looks over the job board, with pretend jobs to fill it.
 - `node --experimental-strip-types tools/shots.mjs` takes a picture at every step. Look at all of them, on a desktop, an upright phone and a sideways phone.
 - `test/golden.json` holds 60 whole games of level 1. If it changes, somebody has changed level 1.
