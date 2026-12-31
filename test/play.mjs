@@ -23,12 +23,12 @@ const results = await Promise.all(kinds.map(async kind => {
     await settled(page); await page.locator(sel).first().evaluate(b => { const r = b.getBoundingClientRect(); if (!b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) b.scrollIntoView({ block: 'center' }); }, null, { timeout: 4000 }); const p = await middle(sel);
     if (phone) { await finger('touchStart', [p]); await finger('touchEnd', []); } else await page.mouse.click(...p); return p;
   }
-  let down = '';                                   // The button, key or spot being held.
+  let down = '', downAt = [0, 0];                  // The button, key or spot being held, and where the finger is.
   async function hold(what, spot) {
     if (what === down && !spot && kind !== 'keys') return;
     if (kind === 'keys') { const K = { hold: ' ', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }; if (down && what !== down) await page.keyboard.up(K[down]); if (what) await page.keyboard.down(K[what]); }      // Pressing again while it is down repeats, the way a held key does.
-    else if (spot && what === down) { if (phone) await finger('touchMove', [spot]); else await page.mouse.move(...spot); }
-    else { if (down) { if (phone) await finger('touchEnd', []); else await page.mouse.up(); } if (what) { const p = spot ?? await middle(`[data-k=${what}]`); if (phone) await finger('touchStart', [p]); else { await page.mouse.move(...p); await page.mouse.down(); } } }
+    else if (spot && what === down) { downAt = spot; if (phone) await finger('touchMove', [spot]); else await page.mouse.move(...spot); }
+    else { if (down) { if (phone) await finger('touchEnd', []); else await page.mouse.up(); } if (what) { const p = downAt = spot ?? await middle(`[data-k=${what}]`); if (phone) await finger('touchStart', [p]); else { await page.mouse.move(...p); await page.mouse.down(); } } }
     down = what;
   }
   /** Where on the screen to point for a spot along the work, by asking the game what each point would touch. */
@@ -48,15 +48,15 @@ const results = await Promise.all(kinds.map(async kind => {
           const card = await page.evaluate(() => job.sim.card); for (let i = 0; i < 8; i++) { await page.keyboard.down(' '); await wait(50); } await hold(''); await wait(80);
           if (await page.evaluate(() => job.sim.card) !== card) throw new Error(`a held key pressed Carry on, and "${card}" went by unread`); leaned = true;
         } else if (down && phone && s.mode === 'card') {       // The thumb is still on the job's button when the card comes up under it. Lifting it is no answer to a card nobody has read.
-          const card = await page.evaluate(() => job.sim.card); await wait(600); await hold(''); await wait(250);
-          if (await page.evaluate(() => job.sim.card) !== card) throw new Error(`a lifted thumb pressed Carry on, and "${card}" went by unread`); leaned = true;
+          const card = await page.evaluate(() => job.sim.card), over = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.sheet'), downAt); await wait(600); await hold(''); await wait(250);
+          if (await page.evaluate(() => job.sim.card) !== card) throw new Error(`a lifted thumb pressed Carry on, and "${card}" went by unread`); leaned ||= over;
         } else if (down) await hold(''); }
       if (s.mode === 'end') break;
       if (s.mode === 'desk' && s.t > .4) { await page.fill('#margin', String(Math.max(0, s.bid.margin - 2))); await press('[data-send]'); await wait(200); continue; }      // Lost it. Shave the margin and go again.
       // The way to the paperwork stays in reach whatever else is on the screen.
       if (['choice', 'card', 'task', 'beat', 'winter'].includes(s.mode)) { const over = await page.evaluate(() => { const b = document.querySelector('[data-tool=papers]'), r = b?.getBoundingClientRect(), e = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b ? 'nothing: it is missing' : b.contains(e) ? '' : e?.className || e?.id || 'something'; }); if (over) throw new Error('the paperwork button is under ' + over + ' at ' + at); }
-      // A job's buttons leave room to see the job. On an upright phone or a desk they can't climb up over the date and the money.
-      if (s.k && !side) { const tall = await page.evaluate(() => { const p = document.querySelector('.task')?.getBoundingClientRect(), i = document.querySelector('#bar .info')?.getBoundingClientRect(); return p && i && (p.top < i.bottom || p.top < innerHeight * .45) ? Math.round(p.top) : 0; }); if (tall) throw new Error(`the buttons for ${s.k.kind} cover the picture, down from ${tall}`); }
+      // A job's buttons leave room to see the job: they can't climb up over the date and the money. On a phone held sideways, some stand beside it.
+      if (s.k) { const tall = await page.evaluate(() => { const p = document.querySelector(innerHeight < 521 ? '.task:not(.beside, :has(.bars))' : '.task')?.getBoundingClientRect(), i = document.querySelector('#bar .info')?.getBoundingClientRect(); return p && i && (p.top < i.bottom || p.top < innerHeight * .45) ? Math.round(p.top) : 0; }); if (tall) throw new Error(`the buttons for ${s.k.kind} cover the picture, down from ${tall}`); }
       if (Date.now() - since > 60_000) throw new Error('stuck at ' + at);
       if (s.mode === 'letting' || s.mode === 'winter' || s.mode === 'card') { if (s.ready && s.t > .5 && (s.mode !== 'winter' || s.t > 1.3)) { const p = await press('.sheet .btn'); await wait(120);
         // A second tap out of habit. It must never pick something on the page that has just come up.
@@ -97,6 +97,6 @@ const results = await Promise.all(kinds.map(async kind => {
   await browser.close();
   return { job, kind, secs: Math.round((Date.now() - started) / 1000), ...end, hands: Object.keys(hands), leaned, doubles, problems, err };
 }));
-for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === how.tasks.length && !r.problems.length && !r.err && (r.kind === 'mouse' || r.leaned || how.leans === false); if (!ok && r.mode === 'end' && !r.err && !r.leaned && r.kind !== 'mouse' && how.leans !== false) r.err = 'nothing was held down when a card came up, so that went untested. See leans in test/drive.mjs'; bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
+for (const r of results) { const ok = r.mode === 'end' && r.bridge === 100 && r.hands.length === how.tasks.length && !r.problems.length && !r.err && (/mouse|sideways/.test(r.kind) || r.leaned || how.leans === false); if (!ok && r.mode === 'end' && !r.err && !r.leaned && !/mouse|sideways/.test(r.kind) && how.leans !== false) r.err = 'nothing was held down when a card came up, so that went untested. See leans in test/drive.mjs'; bad += !ok; console.log(ok ? 'ok  ' : 'BAD ', JSON.stringify(r)); }
 }
 process.exit(bad ? 1 : 0);

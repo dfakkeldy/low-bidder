@@ -75,7 +75,7 @@ export class Hud {
 
   update() {
     const s = this.s;
-    const key = [this.now.job.id, s.mode, s.mode === 'title' ? this.at : '', s.steps, s.mode === 'choice' ? s.options.map(o => o.id) : '', s.tries].join('|');
+    const key = [this.now.job.id, s.mode, s.mode === 'title' ? this.at : '', s.steps, s.beat ? !this.words.doing(s, s.beat) : '', s.mode === 'choice' ? s.options.map(o => o.id) : '', s.tries].join('|');
     if (key !== this.key) { this.render(); this.key = key; }      // In that order: a page that fails is tried again, and not taken as shown.
     this.live?.();
     this.strip();
@@ -206,7 +206,7 @@ export class Hud {
     const s = this.s, words = s.beat ? this.words.doing(s, s.beat) : '';
     if (!words || (s.beat?.secs ?? 0) < .7) { this.put(null); return; }
     const n = el(`<div class="doing"><span>${words}</span><button>${W.HUD.skip}</button></div>`); n.querySelector('button')!.onclick = () => this.acts.go(); this.put(n, words);
-    const line = n.querySelector('span')!; let was = words; this.live = () => { const now = s.beat && this.words.doing(s, s.beat); if (now && now !== was) { line.textContent = was = now; this.tell(now); } };      // A long step can turn into the next thing halfway.
+    const line = n.querySelector('span')!; let was = words; this.live = () => { const now = s.beat && this.words.doing(s, s.beat); if (!now) return; if (now !== was) line.textContent = was = now; this.tell(now); };      // A long step can turn into the next thing halfway.
   }
   private job() {
     const s = this.s, k = s.task!, words = this.words.task(s, k), can = (...acts: Key['act'][]) => words.keys.filter(b => acts.includes(b.act)).length, taps = can('tap'), { bars: past, line } = this.words.live(s, k);
