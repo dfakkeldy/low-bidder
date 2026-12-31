@@ -28,7 +28,7 @@ a { color: var(--green); }
 /* the sheet that holds nearly everything */
 .sheet { position: absolute; background: var(--paper); box-shadow: 0 8px 34px #0005; border-radius: 14px; right: calc(14px + var(--sr)); top: 50%; transform: translateY(-50%); width: min(420px, 40vw); max-height: calc(100% - 156px - var(--st) - var(--sb)); overflow: hidden; display: flex; flex-direction: column; }
 .sheet::before { content: ''; flex: none; height: 13px; background: var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='13'%3E%3Cpath d='M0 1.500h26M0 11.500h26M0 11.500 6.500 1.500 13 11.500 19.500 1.500 26 11.500' fill='none' stroke='%23f7f2e4' stroke-width='1.500'/%3E%3C/svg%3E") 0 0/26px 13px; }
-.sheet .in { padding: 18px 20px 20px; overflow: auto; overscroll-behavior: contain; }
+.sheet .in { padding: 18px 20px 20px; overflow: hidden auto; overscroll-behavior: contain; }
 .sheet h2 { font: 800 25px/1.12 Head; text-wrap: balance; } .sheet p { margin-top: 9px; text-wrap: pretty; } .sheet .quiet { color: var(--soft); font-size: 14px; }
 .who { font: 700 14px/1 Head; color: var(--green); margin-bottom: 7px; }
 .warn { margin-top: 12px; padding: 10px 12px; background: #fff5cf; border-radius: 8px; } .warn b { font-family: Head; display: block; font-size: 14px; }
@@ -95,7 +95,9 @@ table.acct { width: 100%; border-collapse: collapse; margin-top: 8px; font-varia
   .shade { background: linear-gradient(0deg, #10231fcc 0%, #10231f55 46%, transparent 70%); } #title { right: 20px; } .folder .page { padding: 16px 16px 20px; } .doing { font-size: 16px; }
 }
 @media (max-aspect-ratio: 1/1), (max-width: 760px), (max-height: 520px) { .till { flex-wrap: wrap; row-gap: 1px; align-self: flex-start; min-height: 46px; align-content: center; } .till .wide { flex-basis: 100%; display: flex; gap: 6px; align-items: baseline; border-top: 1px solid #ffffff26; padding-top: 3px; margin-top: 2px; } .till .wide b { font-size: 13px; } .leaf, .tool { align-self: flex-start; } }
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .sheet { top: 8px; bottom: 8px; transform: none; max-height: none; width: min(400px, 46vw); } #bar { right: calc(min(400px, 46vw) + 24px); } .task { padding: 8px 12px 10px; } .task .keys .btn { min-height: 50px; } #title h1 { font-size: 58px; }
-  .sheet.board { max-height: none; width: min(400px, 46vw); } .sheet.pair, .sheet.two, .sheet.three { width: calc(100% - 80px - var(--sl) - var(--sr)); } #bar:has(~ .pair, ~ .two, ~ .three) { right: auto; } #bar:has(~ .pair, ~ .two, ~ .three) > div { display: none; } }
+/* A phone on its side. This has to undo everything the narrow-screen block above does to a card, or the card covers the top bar. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .sheet, .sheet.long, .sheet.desk, .sheet.pick, .sheet.board { top: 8px; bottom: 8px; left: auto; right: calc(14px + var(--sr)); transform: none; max-height: none; width: min(400px, 46vw); border-radius: 14px; } .marks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .marks div { padding: 9px 6px; } .marks b { font-size: clamp(13px, 2.3vw, 17px); } .marks svg { width: 54px; } #bar { right: calc(min(400px, 46vw) + 24px + var(--sr)); } .task { padding: 8px 12px 10px; } .task .keys .btn { min-height: 50px; } #title h1 { font-size: 58px; }
+  .sheet.pair, .sheet.two, .sheet.three { width: calc(100% - 80px - var(--sl) - var(--sr)); } #bar:has(~ .pair, ~ .two, ~ .three) { right: auto; } #bar:has(~ .pair, ~ .two, ~ .three) > div { display: none; } }
 @media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
+#wait, #nojs { position: fixed; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; padding: 24px; font: 700 20px/1.3 Head, sans-serif; }
 #broken { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; padding: 24px; background: var(--paper); } #broken b { font: 800 26px/1.2 Head; }

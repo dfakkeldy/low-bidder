@@ -8,7 +8,9 @@ It's a teaching version. The rules are real and quoted word for word. The prices
 
 ## Play it
 
-You need [Node](https://nodejs.org) 22.6 or newer to build it, and nothing but a browser to play it.
+Play it at **[lowbidder.fakkeldy.ca](https://lowbidder.fakkeldy.ca)**, on a phone or a computer.
+
+To run your own copy, you need [Node](https://nodejs.org) 22.6 or newer to build it, and nothing but a browser to play it.
 
 ```bash
 npm install
@@ -31,22 +33,31 @@ Drag the picture to look around. Pinch or scroll to zoom. **P** opens the paperw
 
 | File | What is in it |
 |---|---|
-| `src/sim.ts` | The rules, with no picture in them. Prices, days, weights, inspections, endings |
-| `src/words.ts` | Nearly every word on screen |
-| `src/facts.ts` | The quoted rules, the true story with its sources, and what's made up |
-| `src/scene.ts`, `works.ts`, `land.ts`, `rigs.ts`, `places.ts`, `art.ts` | The picture |
-| `src/ui.ts`, `style.css` | Cards, the paperwork folder, the top bar |
-| `src/sound.ts` | Every sound, made in code |
+| `src/jobs/tittle/` | Level 1: its rules, words, facts, map and picture. Every job has a folder like it |
+| `src/board.ts` | The list of jobs, one line each |
+| `src/engine/sim.ts`, `tasks.ts`, `calendar.ts` | What every job shares: the letting, the running order, the money, the winter, the hands-on jobs. No picture in it |
+| `src/engine/ui.ts`, `words.ts`, `paper.ts`, `style.css` | Cards, the paperwork folder, the top bar, and the words all jobs share |
+| `src/engine/stage.ts`, `land.ts`, `rigs.ts`, `kit.ts`, `art.ts` | The picture: camera, country, machines, people |
+| `src/engine/sound.ts` | Every sound, made in code |
 | `docs/BRIEF.md` | What the game is meant to be, and the rules for changing it |
+| `docs/ADDING.md` | How to add a job |
 | `docs/FACTS.md` | Where every fact comes from, and what's simplified |
 
 ## Check it
 
 `npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes a few seconds. These need Edge or Chrome:
 
-- `npm run test:browser` plays the built game in real time, once each with a mouse, touch and a keyboard. It takes about three minutes.
-- `node tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
-- `node tools/quotes.mjs` checks every quoted rule against the published documents.
+- `npm run test:browser` plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about three minutes.
+- `node --experimental-strip-types tools/shots.mjs` takes a picture at every step. The top of the file lists the options.
+- `node --experimental-strip-types tools/quotes.mjs` checks every quoted rule against the published documents.
+
+## Publish it
+
+The site is that one built file, on Cloudflare. `deploy/wrangler.jsonc` has the settings. Merging doesn't publish anything. You need [Wrangler](https://developers.cloudflare.com/workers/wrangler/), signed in to the account that holds the address. From an up-to-date `main`:
+
+```bash
+npm run build && wrangler deploy -c deploy/wrangler.jsonc
+```
 
 ## Credits
 

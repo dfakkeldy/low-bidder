@@ -33,20 +33,21 @@ Tittle Bridge, the only road to Durrell's Island. The crane is on the mainland a
 
 ## The look
 
-A bright, flat-shaded model of the real channel, seen from above and in front. The season moves: summer green, an autumn blow, snow. Models are built in code with `Parts` in `src/art.ts`. No textures from files and no downloads. The view goes to where the work is, and leaves clear whatever the words cover.
+A bright, flat-shaded model of the real channel, seen from above and in front. The season moves: summer green, an autumn blow, snow. Models are built in code with `Parts` in `src/engine/art.ts`. No textures from files and no downloads. The view goes to where the work is, and leaves clear whatever the words cover.
 
 The picture shows the state of the job. If you skipped something, it's there to be seen. Each winter fault sits where its cause is.
 
 ## Rules for code
 
 - TypeScript, three.js and nothing else. One HTML file. No network, no accounts, nothing stored but the sound setting.
-- `src/sim.ts` never touches the picture, the sound or the browser. The scene reads it and draws it.
+- `src/engine` is shared, and never names a job. Everything a job owns is in its own folder in `src/jobs`.
+- A job's `sim.ts` never touches the picture, the sound or the browser. Its `place.ts` reads the game and draws it.
 - The same seed plays the same game.
-- Every price, day and chance is made up, and sits in `src/sim.ts`. Every rule and real event is sourced, and sits in `src/facts.ts`. Don't mix them.
+- Every price, day and chance is made up, and sits in the job's `sim.ts`. Every rule and real event is sourced, and sits in its `facts.ts`. Don't mix them.
 - The "likely profit" is honest. It adds up what's left to do, done right, and it moves only when something has changed. It leaves out two things: getting the crane across, because nobody has told the player that costs anything, and putting right a fault the player is hiding, because that's a choice still to come.
 - Nobody gets stuck. After forty seconds the crew carries on without you, and idle hands still reach the end.
 - Everything works with a mouse, a finger or a keyboard, at 390 pixels wide, and with reduced motion on.
 
 ## Adding a level
 
-Keep the shape and change the trap. A good one is a real rule or a real job where the cheap way and the right way part company early, and the paperwork says so. Find the sources first and put them in `docs/FACTS.md` before writing a word of the level.
+Keep the shape and change the trap. A good one is a real rule or a real job where the cheap way and the right way part company early, and the paperwork says so. Find the sources first and put them in `docs/FACTS.md` before writing a word of the level. Then follow [ADDING.md](ADDING.md).

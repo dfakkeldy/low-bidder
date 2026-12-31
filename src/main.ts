@@ -14,6 +14,7 @@ let job: Job = JOBS.find(j => j.id === query.get('job')) ?? JOBS[0], sim: Sim = 
 const results = new Results(() => localStorage), now = { get job() { return job; }, get sim() { return sim; }, jobs: JOBS, results }, sound = new Sound();
 sound.muted = store.get('muted') === '1' || query.has('mute');
 
+document.getElementById('wait')?.remove();
 function broken(e: unknown): never { stage.innerHTML = '<div id="broken"><b>This browser can’t draw the game.</b><span>It needs an up-to-date browser with WebGL 2 switched on.</span></div>'; throw e; }
 let world: World;
 try { world = new World(canvas); world.load(job, sim); } catch (e) { broken(e); }
