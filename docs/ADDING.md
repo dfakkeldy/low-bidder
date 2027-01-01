@@ -27,6 +27,7 @@ A job is one folder in `src/jobs`, one line in `src/board.ts`, and one player fi
 - A storm needs `book.storm`, a `storm` step in the plan, `breather()` and `stormy()`.
 - Set plain fields only. `begin()` starts a new game by copying the fields of a fresh one, so an arrow function kept in a field would still be looking at the old game. Write methods.
 - Snow falls on the winter page by itself. For a job that works through snow, write `lying()` and give back how deep it is, 0 to 1. `snowOn(this.today)` is the usual amount for the date.
+- `read(id)` is called when somebody opens a page of the folder, for a picture that wants to know. Nothing the rules decide may hang on it.
 - `during(task, dt, input)` runs a hands-on job each frame. Override it to move the site along with it and to `say()` its sounds. If you don't call `super.during()`, step the job yourself and call `this.endTask()` when it's done, or the game stays in it for ever. `finished(task)` runs once at the end, `tapped(task)` after a press that did something, and `this.last` is the job just done.
 - A hands-on job costs nothing by itself. Follow it with a `do` that calls `pay(cost, days)` and `record(...)`, and name its steps in that item's `plan`, so the likely profit counts them beforehand.
 - `finish()` asks the engine's own `certificate` question if a fault is hidden (options `tell` and `sign`), or shows the card `clean`. After `tell` comes the card `told`. Your words have to cover all of them.
@@ -39,6 +40,7 @@ Write a class with `kind`, `done` and `step(dt, input)`. Add `tap(at, id)` if it
 **Every hands-on job needs at least one button**, even if everybody you know will use the picture. It's the only way in for a switch, voice control or a screen reader, and those press once and don't hold. Give the class a `nudge(key)` that does a useful bit of work for one press of `hold`, `left`, `right`, `up` or `down`. Without it, a press counts as holding that button for .6 seconds. Try the job at one press a second.
 
 - The buttons are read once, when the job starts. Its title too. Only the running commentary changes.
+- `beside: true` in `words.task()` stands the panel at the side of the picture on a phone held sideways, for work that's taller than it is wide. `quiet: true` on a key makes it smaller and plainer than the rest.
 - Say how to work it in `how`, for a mouse and a finger: "Hold on the concrete, or use the buttons." The engine adds the keys itself for anybody using them.
 - A screen reader hears `live()` as it changes: new words within a second, and a line where only the numbers have moved every four. Put the news in words.
 
@@ -47,7 +49,7 @@ It has to work with a mouse, a finger and a keyboard, and with the sound off. On
 ## The words (`words.ts`)
 
 - The engine draws the arrows ← → ↑ ↓ ◀ ▶ ▲ ▼ on buttons and names them aloud. Any other character has to be in both fonts, or a phone stops to look for one that has it. The tests check every line.
-- Desk buttons and their notes are searched for the trap, like everything else.
+- Desk buttons and their notes are searched for the trap, like everything else. A row on the desk can have a `note` of its own, printed small under its buttons.
 - Card ids ending in `!` are stamped Rejected.
 - `name`, `place` and `pitch` are on the job board from the start. They never give the trap away. `trap` is the card's title once the job has been finished. Start `place` with the bridge's name and a comma, and the board won't say it twice.
 - `marked` is the titles of the bridge's mark and the third mark, the same ones `marks()` gives. The board shows them.
@@ -193,7 +195,7 @@ You don't have to do anything for these, but don't work round them:
 
 ## Checking it
 
-`npm test` finds the new files by itself. Then:
+`npm test` finds the new files by itself. In the player file's `hints`, `never` is what nobody may say above Apprentice until `before` stops being true, `board` is more words to keep off the job board, and `banned` is what nobody above Apprentice says at any time. Then:
 
 - `node --experimental-strip-types test/faults.mjs` does everything that once went wrong: double presses, the keyboard, a screen reader, slow phones, errors. It goes through every hands-on job on every board. Add part of a check's name to run only that one.
 - `node --experimental-strip-types test/play.mjs --job=<id>` plays it with a mouse, a finger, a phone on its side and a keyboard.

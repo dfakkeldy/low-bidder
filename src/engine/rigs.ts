@@ -27,15 +27,15 @@ function lattice(p: Parts, a: XYZ, b: XYZ, w: number, colour = 0xd8d5cb) {
   for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, s = i % 2 ? 1 : -1; for (const z of [-1, 1]) p.bar(colour, at(u, s, z), at(v, -s, z), .055); for (const y of [-1, 1]) p.bar(colour, at(u, y, s), at(v, y, -s), .055); }
 }
 
-/** A crawler crane that turns, reaches and hoists. aim() points its hook. */
-export function crane(parent: T.Object3D, long: number, paint: number, scale = 1) {
+/** A crawler crane that turns, reaches and hoists. aim() points its hook. line: how many times thicker than true its ropes are, for a crane seen from far off. */
+export function crane(parent: T.Object3D, long: number, paint: number, scale = 1, line = 1) {
   const g = group(parent), p = new Parts(); g.scale.setScalar(scale);
   for (const z of [-1.7, 1.7]) { p.box(C.black, [0, .55, z], [5.6, 1, .85]); for (const x of [-2.8, 2.8]) p.tube(C.black, [x, .55, z - .42], [x, .55, z + .42], .5, .5, 12); for (let k = -4; k <= 4; k++) p.tube(0x5a6064, [k * .56, .35, z - .45], [k * .56, .35, z + .45], .18, .18, 8); }
   p.box(0x4a5054, [0, 1.1, 0], [2.6, .5, 2.6]); p.make(g);
   const top = group(g, 0, 1.4, 0); p.box(paint, [-1.2, .95, 0], [4.4, 1.7, 2.7]).box(0x4a5054, [-3.8, .75, 0], [1.2, 1.5, 3.1]).box(paint, [1.6, .9, -1.1], [1.5, 1.8, 1]).box(C.glass, [1.85, 1.15, -1.1], [1.5, 1, .92]).bar(0x4a5054, [-1.5, 1.8, 0], [-2.6, 4.2, 0], .2); p.make(top);
   const boom = group(top, 1, .5, 0); lattice(p, [0, 0, 0], [0, long, 0], 1.05, 0xe2ded2); p.box(0x4a5054, [0, long, 0], [.7, .7, .9]); p.make(boom);
-  const rope = strut(parent, .04, C.black), pend = [strut(parent, .035, C.black), strut(parent, .035, C.black)], hook = group(parent); p.box(C.yellow, [0, .35, 0], [.5, .7, .3]).tube(C.black, [0, 0, 0], [0, -.3, 0], .07, .05, 6); p.make(hook);
-  const slings = [0, 1, 2, 3].map(() => strut(parent, .03, C.black)), tip = new T.Vector3(), mast = new T.Vector3();
+  const rope = strut(parent, .04 * line, C.black), pend = [strut(parent, .035 * line, C.black), strut(parent, .035 * line, C.black)], hook = group(parent); p.box(C.yellow, [0, .35, 0], [.5, .7, .3]).tube(C.black, [0, 0, 0], [0, -.3, 0], .07, .05, 6); p.make(hook);
+  const slings = [0, 1, 2, 3].map(() => strut(parent, .03 * line, C.black)), tip = new T.Vector3(), mast = new T.Vector3();
   return { g, hook,
     /** Point the hook at a place. ends: where the slings go, if there is a load. */
     aim(at: XYZ, ends: XYZ[] | null) {

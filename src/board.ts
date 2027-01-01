@@ -2,8 +2,10 @@
 import type { Job } from './engine/job.ts';
 import { cheverie } from './jobs/cheverie/index.ts';
 import { tittle } from './jobs/tittle/index.ts';
+import { warren } from './jobs/warren/index.ts';
 
 export const JOBS: Job[] = [
   tittle,
   cheverie,
+  warren,
 ];

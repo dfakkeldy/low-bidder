@@ -209,3 +209,104 @@ Nothing in the game depends on these.
 - The pipe's maker, plate thickness and bolts, and how deep its floor is.
 - A source that says outright that the "timber bridge" in the tender and the culvert are the same job.
 - Whether anybody was hurt on the real job. No source mentions an injury, and none says there wasn't one.
+
+## Level 3: Warren Brook Bridge
+
+Checked 31 December 2026 (Halifax time). Public sources only. This was a federal job, so nothing on this level is quoted from the province's book.
+
+### The rules at Warren Brook
+
+| In the game | Document |
+|---|---|
+| Tender | [Warren Brook Bridge Replacement, specification issued for tender](https://canadabuys.canada.ca/documents/pub/att/2015/10/13/96fc2660c05e12acb479af48e826239e/warren_brook_bridge_replacement-specification_final.pdf), Parks Canada, 7 October 2015, 321 pages |
+| Ground report | The same file, Appendix B, PDF pages 272 to 305, dated 20 July 2015 |
+| Impact analysis | The same file. Parks Canada, Basic Impact Analysis, 10 September 2015. Item 38 is on PDF page 257 |
+| Fisheries letter | The same file. Fisheries and Oceans Canada, letter 15-G-025, 22 September 2015, PDF page 270 |
+| How bids are judged | [General Instructions, Construction Services, R2710T (2015-07-03)](https://web.archive.org/web/20181216080852/https://buyandsell.gc.ca/policy-and-guidelines/standard-acquisition-clauses-and-conditions-manual/5/R/R2710T/16), an archived copy of the version the tender names |
+| Warranty | [General Conditions, GC3, R2830D (2015-02-25)](https://web.archive.org/web/20160817202155/https://buyandsell.gc.ca/policy-and-guidelines/standard-acquisition-clauses-and-conditions-manual/5/R/R2830D/6), the same |
+| Why wash water matters | [National Best Management Practices for Roadway, Highway, Parkway and Related Infrastructure](https://canadabuys.canada.ca/documents/pub/att/2017/07/20/4898a2112395d369d04e054d59c27f8d/spc_rmb_20170719_n.aspy_complete_specs.pdf), Parks Canada, May 2015, as bound into its North Aspy (South Branch) bridge specification of 2017, PDF page 370. **Not a rule on this job,** and the folder says so |
+
+The [drawings](https://canadabuys.canada.ca/documents/pub/att/2015/10/13/b3a413e8ac708f0638ebaaa8f8980ee5/15024_warren_brook_bridge_drawings.pdf) and the [invitation to tender](https://canadabuys.canada.ca/documents/pub/att/2015/10/13/fe9cdcc483c310b5f271f2c0495dafbb/invitation_to_tender_-_warren_brook_bridge_e.pdf) are public too. The drawings have no text in them that a script can read, so their numbers were read by eye and nothing in the game quotes them.
+
+Every quote sits in `src/jobs/warren/facts.ts` with its section and clause. To check them, save the two archived pages as text and run:
+
+```bash
+pdftotext -layout warren_brook_bridge_replacement-specification_final.pdf tender.txt
+```
+
+```bash
+pdftotext -layout spc_rmb_20170719_n.aspy_complete_specs.pdf aspy.txt
+```
+
+```bash
+node --experimental-strip-types tools/quotes.mjs tender=tender.txt ground=tender.txt impact=tender.txt fisheries=tender.txt practices=aspy.txt bidding=R2710T.txt conditions=R2830D.txt spec=spec.txt permit=permit.txt
+```
+
+Things to know about them:
+
+- **"Should" and "shall".** The 25 mm for 15 blows is the ground report's "should". Section 31 61 13, 3.2.6 makes it an order. Testing a pile that may be standing on a boulder is also a "should", and 3.2.6.1 backs it up.
+- **A day later.** The spec has two piles at each end hit again "when instructed". In the game the owner's rep asks for it every time the rig is still there.
+- **Drilling it out.** The spec removes whatever is in the way "by drilling through pile". The folder quotes it. An H-pile has no inside to drill down, so in the game the pile comes out first, and the folder says that's the game's doing. That's our reading.
+- **Behind the ends.** The clause stops the packing. A drawing and another section stop the placing.
+- **If the depth isn't what was drawn.** Section 31 61 13, 3.2.6.1 has the pile tested "as directed". It's the firmest reason in the folder to stop and ask. The rep directs it. In the game the rep isn't at the hammer, so nobody directs anything until you speak up.
+- **Rain and bare dirt.** The impact analysis binds through Section 01 35 43, 1.4.1. The fisheries letter says "should".
+- **December to March.** The clause lets the owner's rep say otherwise. In the game a yes comes with a heated housing to pay for. The last three metres at each end are poured the day after the rest, and count as deck.
+
+### What happened at Warren Brook
+
+| What the game says | Source |
+|---|---|
+| Built in 1948, one span of 16.2 m, a concrete deck on riveted steel girders | Ground report, section 1.0, PDF page 275 |
+| "Severe deterioration" found in 2011. A failure would mean "delays in access to emergency services and hospitals" | Parks Canada, Basic Impact Analysis, 10 September 2015, PDF page 251 of the tender |
+| Five test holes, 26 to 30 May 2015. Behind the east end the sampler stopped dead in sand with cobbles, about 4 m above the rock. The log doesn't say on what | Ground report, PDF pages 276, 277, 296 and 297 |
+| Rock 15.88 m down behind the west end and 19.25 m down behind the east. Hole 1 stopped in till at 7.85 m with no rock core. The table in the same report still gives 7.85 as rock, and the text at 4.6 says so too. The log shows till to the bottom and no core, so the game goes by the log. That's our reading | Ground report, table 1, section 4.6 and the logs, PDF pages 277, 278 and 290 |
+| Ten road jobs on the Cabot Trail in the summer of 2016. Five were bridges, and this was one | [CBC News, 12 April 2016](https://www.cbc.ca/lite/story/1.3532056) |
+| 123.6 mm of rain at Ingonish Beach on Thanksgiving Monday 2016 | [CBC News, 11 October 2016](https://www.cbc.ca/lite/story/1.3799354), an early count |
+| The new bridge is standing | Province of Nova Scotia air photo, photo date 2022, from the service's Photo_Date layer at 46.7121, -60.3670, read 31 December 2026. The page the game links to shows neither the photo nor the date, and the date will change when the province flies the area again |
+
+Some public pages about the award and the building of it show the builder's name. The game leaves out what only they say, and this page doesn't link to them.
+
+### What goes wrong with piles, and why
+
+| What the game shows | Source |
+|---|---|
+| A pile can meet refusal on a boulder, up in the soil, and has to be tested to tell | The tender, section 31 09 17, 3.1.2, "suspect of meeting refusal on a boulder" |
+| The usual assumption that steel H-piles go through boulders is "invalid", and a damaged pile gives a higher count without holding any more | [US Federal Highway Administration, Design and Construction of Driven Pile Foundations, Volume II](https://www.fhwa.dot.gov/engineering/geotech/pubs/gec12/nhi16009_v2.pdf), July 2016, printed page 187. Page 398 is on boulders damaging the tip |
+| Some ground lets go of a pile overnight, so somebody comes back the next day and hits it again | [The same book, Volume I](https://www.fhwa.dot.gov/engineering/geotech/pubs/gec12/nhi16009_v1.pdf), printed page 119, and the tender's ground report, section 5.3 |
+| Hitting a pile that has stopped tears the steel | The tender, section 31 61 13, 3.2.7.1, "Do not overdrive to cause damage" |
+| A bridge with no joints moves its piles as it warms and cools, which is why there's one row of them. That it could tire out a bad weld in four winters is ours | [US Federal Highway Administration, design example for prestressed girder bridges, step 7.1](https://www.fhwa.dot.gov/bridge/lrfd/pscus71.cfm) |
+| Gravel packed behind one end before the deck is on moves the walls | The tender, section 31 24 14, 3.1.3, and the order of work on drawing PH1 |
+| Water off fresh concrete kills fish, and can't go in a brook | The best practices guide above, the tender's section 01 35 43, 1.11.5, and the [Fisheries Act](https://laws-lois.justice.gc.ca/eng/acts/f-14/), subsection 36(3) |
+
+### What's made up or simplified at Warren Brook
+
+The game's own list is `MADE_UP` in `src/jobs/warren/facts.ts`. In more detail:
+
+- **You, alone with the hammer.** Drawing S3 wants an inspector there full time, and records of every pile. The trap needs that person to be somewhere else.
+- **Anything going wrong.** No driving records were found. Nothing found says any pile here stopped short, was called rock, or let go the next day.
+- **The ground between the holes.** The depths on the test hole page are real. Where the stones and the dips in the rock are is drawn fresh each game. No stone is ever less than 1.2 m above the rock on the sheet, so a player who trusts the sheet is never fooled by it.
+- **Fifteen blows to a press.** A real pile takes hundreds more. The hammer's millimetres are invented, and the line between rock and not rock, 25 mm, isn't.
+- **One stop, one test.** Real testing puts gauges on the pile and reads each blow. The game gives you the answer two or three days later. If the pile gives way under the gauges, they stay on it, and the next answer takes no time.
+- **Who picks.** In life the owner's side picks both of the piles hit again at each end (31 61 13, 3.7.7), and the ones to be tested (31 09 17, 3.1.4). In the game you pick one of the two.
+- **The steel.** The real job bought it by the metre left in the ground, and the form said 230 m. The game has four sizes of order and one price.
+- **Who pays for a stone.** The price form has no line for drilling one out. The general conditions let a contractor give notice of a claim within ten days of finding different ground. In the game it's always your bill.
+- **Getting the rig across.** In pieces, on trailers, with both lanes moving. The papers say two lanes stay open. They don't say how the rig got over.
+- **The lined pit.** The spec asks for a safe place to wash the trucks. It gives no size, lining or distance.
+- **Putting a finished bridge right.** Thin new piles drilled down through the end and into rock. It's a real method, and it's the game's choice of one.
+- **The calendar.** The real job was under way in the summer of 2016. This one runs from September to December, so that the rule against pouring a deck from 1 December matters. Nothing in those months goes in the water. The tender puts the old footings and the stone on the banks after traffic has moved (01 11 00, 1.2.5.1), so in the game they wait for June, when the brook is open.
+- **Shutting down for the winter.** Late charges stop and the finish date moves. A winter pour always gets a yes. The contract promises neither.
+- **The end of it.** The road opens on gravel for the winter. The real job also paved it, tied it into the old road and took the old bridge out.
+- **The late charge.** The real contract charges what the delay costs the owner and names no figure.
+- **When faults show.** Every date is invented. A racked wall and an end standing on stones come the first winter, inside the twelve months. One bad pile, a pile that eased and a cold weld take years, and the game sends no bill for those.
+- **After the bridge is shut.** The road goes back over the old bridge, because on this job it's still there. If the job shut down for the winter, the old bridge has been taken out by then, and the way round is through Chéticamp.
+
+### What we looked for at Warren Brook and couldn't confirm
+
+Nothing in the game depends on these.
+
+- Whether any pile met a boulder, or was drilled, spliced, pulled or hit again.
+- How long the piles came out.
+- The losing bids, and the owner's budget.
+- The day the new bridge opened.
+- Which hammer and cranes were used.
+- Whether the October 2016 storm did any harm at the site.
