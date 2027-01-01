@@ -310,3 +310,142 @@ Nothing in the game depends on these.
 - The day the new bridge opened.
 - Which hammer and cranes were used.
 - Whether the October 2016 storm did any harm at the site.
+
+## Level 4: Macdonald Bridge
+
+Checked 31 December 2026 (Halifax time). Public sources only. The rules and the story are in `src/jobs/macdonald/facts.ts`.
+
+Where this section says "no link", go by the publisher, the title and the date.
+
+### The rules on the Macdonald Bridge
+
+**The real contract was never found.** Neither was the request for prices. So nothing in this level is a clause of what the builder signed, and the rule book in the game is sorted by whose rule each one is.
+
+| In the game | Document | Whose rule |
+|---|---|---|
+| `act` | [Halifax-Dartmouth Bridge Commission Act](https://nslegislature.ca/sites/default/files/legc/PDFs/annual%20statutes/2005/c007.pdf), S.N.S. 2005, c. 7 | The law at the time. The Commission was dissolved on 1 May 2026 |
+| `regs` | [Occupational Safety General Regulations](https://novascotia.ca/just/regulations/regs/ohsgensf.htm), N.S. Reg. 44/1999 | The law |
+| `owner` | "Extending the Life of the Angus L. Macdonald Suspension Bridge", Transportation Association of Canada conference, Montreal, 2014. No link | The owner's, as its engineers published it |
+| `engineers` | The same paper, where it explains the bridge. It isn't a rule and it binds nobody | |
+| `trade` | "A new life for the 'Old Bridge'", Roads & Bridges, 2 May 2017. No link | The owner's, in the magazine's words |
+| `cbc` | [CBC News, 23 November 2015](https://www.cbc.ca/lite/story/1.3330736) | The owner's, as its chief executive gave it on the radio |
+| `spec` | The same January 2026 manual as level 1 | The province's. Nothing found says it applied to this bridge |
+| `alberta` | [Standard Specifications for Bridge Construction](https://open.alberta.ca/dataset/f00e0390-ebd6-4cb5-959c-b2c47e6badcd/resource/8d3d27bd-9057-4eee-88ed-7a21753d8fd8/download/7027898-2013-standard-specification-bridge-construction-15.pdf), Alberta Transportation, edition 15, 2013 | Borrowed |
+| `montreal` | [Bridge jacking conditions, 6.61](https://jacquescartierchamplain.ca/site/assets/files/4759/td_6_61_bridge-jacking_2018-12-14.pdf), Jacques Cartier and Champlain Bridges, 14 December 2018 | Borrowed |
+
+To check every quote, make `spec.txt` and `permit.txt` as for level 1. The other PDFs go **without** `-layout`, because the Act is set in a way that breaks its lines:
+
+```bash
+pdftotext c007.pdf act.txt
+```
+
+Do the same for the paper (`owner.txt`, which does for `engineers` too), Alberta's book (`alberta.txt`) and Montreal's (`montreal.txt`). The three web pages only need their tags taken out:
+
+```bash
+sed 's/<[^>]*>/ /g' ohsgensf.htm > regs.txt
+```
+
+Do the same for the magazine (`trade.txt`) and the CBC page (`cbc.txt`). Then:
+
+```bash
+node --experimental-strip-types tools/quotes.mjs spec=spec.txt permit=permit.txt act=act.txt regs=regs.txt owner=owner.txt engineers=owner.txt trade=trade.txt cbc=cbc.txt alberta=alberta.txt montreal=montreal.txt
+```
+
+Things to know about them:
+
+- **Who shuts the bridge.** The Act leaves it to the owner's judgment: "for such time and to such extent as the Commission in its discretion deems advisable". It says nothing about a builder who wants a closure. The game takes it to mean the owner can also say no, and says that under the quote.
+- **The hours.** 7 p.m. to 5:30 a.m. is the paper's. An early presentation by the owner says 7:30 p.m. The paper gives five nights a week, Sunday to Thursday. Later reports say six.
+- **Taking the load off.** The rule is in a part of the regulations about demolition, written with buildings in mind. By its own words it covers taking out part of any structure. We found no ruling about a bridge.
+- **The wind limit** is for lifting, and it's for steady wind, not gusts. The chief executive gave it as 15 metres a second, which is 54 km/h. A month earlier CBC News reported that winds over 36 km/h, or gusts over 54, "could cause delays" ("Macdonald Bridge closed this weekend as the Big Lift begins", 16 October 2015, no link). The document behind either wasn't found. Nobody gives a number for rolling the frame, or for the work on the main cables.
+- **Damp steel** is the province's rule for paint. The game uses it for the strips of road over the joints, and says it was written for paint.
+- **Temporary welds.** The province's rule is about main tension members and the flanges of beams, and the game says so. It leaves a way round it: "the express consent of the Design Engineer". The game quotes that part too.
+- **Bolts.** Three quarters of the holes is Alberta's rule for a joint that carries traffic while the bridge is going up. It isn't permission to leave it that way. The next two rules are its order: pull every bolt snug, then turn every one. What this contract said about bolts wasn't found.
+- **Parts first** is Montreal's, and it was written for changing bearings.
+- **Weather** in the province's book buys no extra time. The very next sentence leaves a way round it: "The Province may consider an extension or suspension of the Contract, if in the opinion of the Engineer, either would be in the best interest of the Province." The game says there is one.
+- **Rules written for something else.** Demolition, paint, main tension members and changing bearings are each named under the quote wherever it opens, on a choice, a card or a page.
+- **The warranty** is the province's twelve months. The real one wasn't found. The province's book adds two years for a "New Structure" and doesn't say if a new deck on old cables is one. The game uses the one year.
+- **How the bids were marked.** The owner marked the technical plans before it opened the prices (its release of 24 June 2014), and the engineers' paper says a price was opened only if the bidder's qualifications passed. The game shows that rule, then gives the job to the lowest price anyway, and says so.
+
+### What happened on the Macdonald Bridge
+
+| What the game says | Source |
+|---|---|
+| It opened on 2 April 1955. The part that hangs from the cables is 762 m long | [Halifax Harbour Bridges, 3 June 2023](https://halifaxharbourbridges.ca/about/macdonaldhistory) |
+| About 40,000 crossings a day in September 2013 | The Transportation Association of Canada paper, 2014, which counts 39,621. No link |
+| Night closures from 1 March 2015. The first night, it opened early | [CBC News, 2 March 2015](https://www.cbc.ca/lite/story/1.2978176) |
+| The first piece, 17 to 19 October 2015. Trouble lining up the rods. Due to open at 5:30, opened around 10 | [Global News, 19 October 2015](https://globalnews.ca/news/2284603/macdonald-bridge-delays-opening-after-the-big-lift-installation-stalls) |
+| Two bumps of about three inches, and "significant traffic delays" | [Global News, 22 October 2015](https://globalnews.ca/news/2293725/big-lifts-big-bumps-on-macdonald-bridge-to-be-fixed) |
+| The frame's first move: 20 m, about 2.5 cm to spare at the dollies, levelled again "every time it hit a bump", and wind when the pins went back. "Once you start, you're committed to completing it". Almost nine hours late. The owner stopped all closures | "Macdonald Bridge reopens almost 9 hours later than planned", CBC News, 23 October 2015. No link |
+| Closures again from 27 October, once the owner had the cause and a plan for two weeks | "Macdonald Bridge in Halifax to resume overnight closures", CBC News, 27 October 2015. No link |
+| Wind put the fourth piece off until January | [CBC News, 18 December 2015](https://www.cbc.ca/lite/story/1.3371215) |
+| 1 March 2016: late by almost four and a half hours, over a steel plate in a space about the size of a table | "Macdonald Bridge reopens after delays due to Big Lift work", CBC News, 1 March 2016. No link |
+| 60 hours for the first piece, 18 for the seventh. Two pieces a weekend from April 2016. "It's only the second time it's been done" | [CBC News, 20 April 2016](https://www.cbc.ca/lite/story/1.3544519) |
+| The last of the 46 pieces, 6 a.m. on 26 February 2017 | [Global News, 26 February 2017](https://globalnews.ca/news/3274082/big-lift-macdonald-bridge-project-reaches-milestone-over-the-weekend/) |
+| Walking and cycling again from 22 June 2017 | [CBC News, 22 June 2017](https://www.cbc.ca/lite/story/1.4172672) |
+| The first piece was planned at 30 hours | [CBC News, 18 October 2015](https://www.cbc.ca/lite/story/1.3277031) |
+| By October 2015, weekends were planned for the first four pieces | "Macdonald Bridge closed this weekend as the Big Lift begins", CBC News, 16 October 2015. No link |
+| Swapping a piece in 10.5 hours "was not attainable". A road surface 10 mm thick was on the pieces when they came | "A new life for the 'Old Bridge'", Roads & Bridges, 2 May 2017. No link |
+| A lane at a time was shut by day | [CBC News, 24 August 2015](https://www.cbc.ca/lite/story/1.3201843). Doing it at night is the game's |
+| The hanger bolts were changed from small cars on the main cables, and not in wind | [CBC News, 18 December 2015](https://www.cbc.ca/lite/story/1.3371215) |
+| The builder had the new pieces made | "Halifax Harbour Bridges Names Contractor for Redecking Project", Halifax Harbour Bridges, 24 June 2014. No link |
+| The whole construction was put at about $150 million | [CBC News, 23 November 2015](https://www.cbc.ca/lite/story/1.3330736) |
+| Other reports put a piece as high as 150 tonnes | [CBC News, 22 June 2017](https://www.cbc.ca/lite/story/1.4172672) |
+| Nobody died. The injuries were "pretty minor" | "Halifax Harbour Bridges put safety first during the Big Lift", Canadian Occupational Safety, 16 April 2018. No link |
+
+**Where they don't agree.** Global says the first Monday's opening was around 10, which is four and a half hours late. A CBC caption says three and a half. The game says "around 10". The owner's history page, put up in 2023, has about 48,000 crossings on an average workday. The game uses the 2013 count, because it's nearer the job. CBC News has 120 tonnes coming down and 130 going up. The owner's engineers wrote that the new deck "is lighter than the existing one". The game gives CBC's numbers and says whose they are.
+
+**What the game leaves out.** A bus passenger complained of an injury after going over the bump, and turned down medical help. A clamp once sprang off the frame and landed on the deck, and nobody was reported hurt. Neither is in the game. Nobody falls in it, and everybody at work on the deck is drawn with a line on, because the owner required it (Canadian Occupational Safety, 16 April 2018, no link).
+
+**About the price.** The whole construction was put at about $150 million. What the builder bid wasn't found. The game's five pieces, and every price for them, are invented.
+
+### Where things are, and how often it blows
+
+| In the game | Source |
+|---|---|
+| Shores, roads, rails and buildings | [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, as it stood on 31 December 2026. Newer buildings than 2015 are in it |
+| Height of the ground | Natural Resources Canada's elevation service. Whole metres, every 50 m |
+| Depth of the harbour | The Canadian Hydrographic Service's electronic chart, read by eye. Not for navigation |
+| Height of the road, and the size of the trusses | "Accelerated Deck Replacement for the Macdonald Bridge", slides by the owner's engineers, 1 April 2015. No link. Read by eye, good to about 0.2 m |
+| Days a month with wind of 52 km/h or more at Shearwater: October 2.0, November 1.9, December 3.4 | [Climate normals](https://climate.weather.gc.ca/climate_normals/results_1991_2020_e.html?searchType=stnName_1991&txtStationName_1991=shearwater&searchMethod=contains&txtCentralLatMin=0&txtCentralLatSec=0&txtCentralLongMin=0&txtCentralLongSec=0&climate_id=8205090&dispBack=1), Environment and Climate Change Canada. The page gives 1991 to 2020, with 62 per cent of the days there |
+
+The job is on the Dartmouth side span, true to the map. The five pieces are the first five out from the shore.
+
+### What goes wrong with steel decks, and why
+
+The three hidden faults are invented as events on this bridge. Each is a real kind of trouble.
+
+| What the game shows | Source |
+|---|---|
+| Road surface letting go, and cracks in the steel. The "two most common problems" on this kind of deck | US Federal Highway Administration, Manual for Design, Construction, and Maintenance of Orthotropic Steel Deck Bridges, FHWA-IF-12-027, February 2012, page 158. No link |
+| Paving a deck that has to carry cars almost at once is hard | The owner's engineers, evidence "in support of HHB's Nova Scotia Utility and Review Board application", January 2021, page 28: "there have been almost as many failures as successes". No link |
+| A crack that starts at a temporary weld | The province's own rule against them is quoted in the game. That one starts at this weld, and when, is invented |
+| Bolts that were never turned, working loose | The most invented of the three. The same US manual says bolted field splices "seem to generally perform quite well" (page 163) |
+
+### What's made up or simplified on the Macdonald Bridge
+
+The game's own list is `MADE_UP` in `src/jobs/macdonald/facts.ts`, and a player can read it from the title screen and the last page. In more detail:
+
+- **The hours.** The sheet's 9 h 45 is the game's way of splitting the published idea of a swap in ten hours. 7 h 30 of it comes after the first cut. How much slower a crew is on each piece, and how long the frame takes to move, are set for play. They follow the real order: far too long the first time, better after that.
+- **What isn't on the sheet.** The published paper times the swap and gives no time for moving the frame. That's real, and it's what the level is about.
+- **The new pieces.** On the real job the builder had them made. Here the owner hands them over.
+- **The first pieces.** By October 2015 the real plan was weekends for the first four. The year before, the engineers' paper said the second could go "either at night or, at worst, during a partial weekend closure". That's the estimator's pick in the game.
+- **The gap.** The real 2.5 cm was at the dollies. Here it's between the frame and the hangers.
+- **The stop.** On the real job closures stopped for four nights, after two late mornings in a week. Here the owner stops them after one opening four hours late, or a third late one, and you talk your way back with a plan or a letter. Up to and including a quarter of an hour late isn't written down, which is made up too.
+- **Money.** Every price, and what a late morning costs you. No charge for opening late was found.
+- **The three jobs by hand.** The beams, the joints and the chalk, the dial and the four cuts, the nine sets of bolts. Each stands for a much bigger job. The gap on the beams is drawn twelve times its size.
+- **Weekends for each piece.** The real job went to weekends. Whether any piece was ever changed on a work night wasn't found, so a work night for D-2 is a choice here, and a bad one.
+- **Weather.** The wind on each night, and how far a forecast misses. Wind holding a piece out of an open hole is invented. On the real job wind called closures off ahead of time, and the owner blamed it for part of the trouble with the pins.
+- **The road surface.** The real pieces came with a thin first layer on. The bare strips at the joints are the game's. The owner did repair some asphalt on the deck in July 2026 and didn't say why it failed ("Macdonald Bridge overnight closures required for asphalt repairs July 7, July 8", Halifax Harbour Bridges, 7 July 2026, no link). Don't blame the redecking.
+- **The sky.** First light and sunrise are worked out from the date and the place, not looked up.
+- **When faults show.** Every date. Loose bolts and a bad strip come inside the year. The crack waits nearly four years, almost three past the warranty.
+
+### What we looked for on the Macdonald Bridge and couldn't confirm
+
+Nothing in the game depends on these.
+
+- The request for prices, the contract, and anything it said about opening late.
+- What the builder bid.
+- Whether any piece was changed on a work night.
+- The document behind the wind limit, any limit for gusts, and any number for the cable work.
+- The size of the lifting frame. The game's is made up to fit the shot.
+- The real warranty, and any fault found under it.

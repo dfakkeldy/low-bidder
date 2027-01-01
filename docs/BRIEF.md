@@ -53,6 +53,18 @@ Warren Brook Bridge, on the Cabot Trail in Cape Breton Highlands National Park. 
 - **The date.** No deck from 1 December to 31 March unless the owner's side says otherwise. Asking gets a yes, and a heated housing to pay for.
 - **The real job.** Nothing we found says any real pile stopped short, was called rock, or let go the next day. The game says that too.
 
+## Level 4: once you start
+
+The Macdonald Bridge, across Halifax Harbour. You hang the first five of the 46 new pieces of road, at the Dartmouth end.
+
+- **The dilemma.** Once the old piece is cut, or the pins are out of the lifting frame, there's no road until you finish. So the choice is always made before you start, and it's always about the clock. A work night is ten and a half hours. A weekend is far longer, and your estimator priced one of them for five pieces.
+- **The blank on the sheet.** The sheet of hours is another crew's, once they'd done several. It has no time at all for moving the frame. The paper the real owner's engineers published doesn't either.
+- **Learning.** The first piece takes far longer than the sheet says. The ones after go faster, and what your own crew has done is a better guide than the sheet.
+- **Late.** Nobody charges you for a late morning. They stop giving you closures. The game shows the line of cars, because that's what late means here.
+- **One more.** After the fourth piece there may be time for the fifth in the same weekend. It saves real money if the wind stays down.
+- **The bridge.** Bolts left snug, a weld that was ground off and paving on wet steel all look the same as good work on the day.
+- **The real job.** The late mornings are real, and so is the owner stopping every closure. The shortcuts are invented, and the game says so. Nobody died on the real job, and nobody falls here.
+
 ## Tone
 
 - **Plain, dry and fair.** Short sentences. No long dashes. No jokes at anybody's expense.

@@ -8,6 +8,8 @@ Level 2 is Cheverie Creek, on the shore road in Hants County. Two old wooden box
 
 Level 3 is Warren Brook Bridge, on the Cabot Trail in Cape Breton Highlands National Park. The new bridge goes in right beside the old one, on twelve steel piles. You run the hammer, hit some of the piles again the next day, rinse out the concrete trucks without a drop reaching the brook, and try to get the deck down before 1 December.
 
+Level 4 is the Macdonald Bridge, across Halifax Harbour. Its road hangs from cables, and it gets changed one piece at a time while the city goes on using it. You take the load off and cut the old piece free, roll the lifting frame up the bridge, and bolt the new piece in. The road is due open at 5:30 in the morning.
+
 It's a teaching version. The rules are real and quoted word for word. The prices are made up. The game says which is which, under "What's real, what's made up". It isn't engineering advice.
 
 ## Play it
@@ -56,7 +58,7 @@ The clock stops while the paperwork is open, and when you go to another window. 
 
 ## Check it
 
-`npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes a few seconds. These need Edge or Chrome:
+`npm test` checks types, plays thousands of games with no picture, builds the file and reads every line of words. It takes about half a minute. These need Edge or Chrome:
 
 - `npm run test:browser` looks over the job board, tries everything that has gone wrong before, then plays the built game in real time, once each with a mouse, touch, touch on a small phone held sideways, and a keyboard. It takes about seven minutes.
 - `GAME_ENGINE=webkit node --experimental-strip-types test/board.mjs` looks over the board as Safari would, and `firefox` as Firefox would. They need `npx playwright-core install webkit firefox` first.
