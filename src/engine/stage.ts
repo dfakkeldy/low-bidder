@@ -48,7 +48,7 @@ export class World {
   private cam = new T.PerspectiveCamera(32, 1, .5, 900);
   private spray!: { mesh: ReturnType<typeof many>; v: T.Vector3[]; p: T.Vector3[]; life: number[] };
   private ray = new T.Raycaster();
-  private view = shot(0, 3, 0, 24, 12, 70, 20);
+  private view = shot(0, 3, 0, 24, 12, 70, 20); private goal = { ...this.view };
   private turn = { yaw: 0, pitch: 0, zoom: 1 };
   private key = ''; private away = false; private step = 0; private jolt = 0; private box: Layout = { w: 1, h: 1, top: 0, right: 0, bottom: 0, left: 0 }; private edge: Layout | null = null;
   scale = 1; calm = false; draws = 0; triangles = 0;
@@ -104,8 +104,9 @@ export class World {
     const [name, goal, away = false] = place.pick(s, tall, this.calm, box.h <= 520 && box.w >= box.h), jump = this.key === '' || name !== this.key && (away || this.away), V = this.view; this.away = away;
     // A new step gets its own view back. What the player turned by hand is handed to the camera, which eases it away.
     const fresh = name !== this.key || s.steps !== this.step; if (fresh) { const by = this.turn; V.yaw += by.yaw; V.pitch = clamp(V.pitch + by.pitch, 1.5, 80); V.w *= by.zoom; V.h *= by.zoom; this.key = name; this.step = s.steps; this.turn = { yaw: 0, pitch: 0, zoom: 1 }; }
-    // Round the short way. With less motion wanted, a new view is a cut and not a swing.
-    const rate = jump || fresh && this.calm ? 1 : slide(this.calm ? 9 : 2.1); V.yaw += 360 * Math.round((goal.yaw - V.yaw) / 360); for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h'] as const) V[q] += (goal[q] - V[q]) * rate;
+    // Round the short way. With less motion wanted, a new view is a cut and not a swing, and so is one that leaps without a new name.
+    const G = this.goal, leapt = Math.abs((goal.yaw - G.yaw + 540) % 360 - 180) > 4 || Math.abs(goal.pitch - G.pitch) > 4 || Math.hypot(goal.x - G.x, goal.y - G.y, goal.z - G.z) > .1 * goal.w || Math.abs(Math.log(goal.w / G.w)) > .1; this.goal = { ...goal };
+    const rate = jump || (fresh || leapt) && this.calm ? 1 : slide(this.calm ? 9 : 2.1); V.yaw += 360 * Math.round((goal.yaw - V.yaw) / 360); for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h'] as const) V[q] += (goal[q] - V[q]) * rate;
     // The words change size while somebody is reading the picture, so it follows them gently and doesn't jump. With less motion wanted, it's there at once.
     const C = this.edge = jump || this.calm || !this.edge || this.edge.w !== box.w || this.edge.h !== box.h ? { ...box } : this.edge; for (const q of ['top', 'right', 'bottom', 'left'] as const) C[q] += (box[q] - C[q]) * slide(5);
     const clearW = Math.max(120, box.w - C.left - C.right), clearH = Math.max(120, box.h - C.top - C.bottom), tan = Math.tan(this.cam.fov * D / 2);

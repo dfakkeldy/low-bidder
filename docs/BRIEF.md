@@ -41,6 +41,18 @@ Cheverie Creek, on the shore road in Hants County. Two old wooden boxes let a tr
 - **The marsh.** It's the third mark. Mud, ruts, dirty water and a dam that goes all at once each take some of it. The game says so when it happens. If it was something you did when nobody was looking, it waits for the last walk round.
 - **The real job.** Nothing we found says the real pipe was ever filled unevenly. The game says that too.
 
+## Level 3: the pile that stopped
+
+Warren Brook Bridge, on the Cabot Trail in Cape Breton Highlands National Park. The new bridge stands right beside the old one, on twelve steel piles that all have to reach rock.
+
+- **The dilemma.** A pile that stops might be on rock, or on a boulder. From the top they look the same. The count is right. The depth is the clue, and a page in the folder says how deep the rock is at each end. Only a test settles it, and the rig stands and waits for it. Calling it rock is free today.
+- **Who's watching.** The crew drive the other eight. Leave them to it after you've called a short one rock, and they'll do it again and again. Stand with them and they can't.
+- **The next day.** Rock can let go of a pile overnight. Two at each end get hit again, and you pick one of them. If one has eased, so have the others that nobody has hit.
+- **The steel.** You order it before you know how deep it goes. Too short, and there's a weld to ask for. Your own estimator read the wrong hole.
+- **The brook.** It's the third mark. Bare dirt in the rain and the grey water off a concrete truck can both reach it.
+- **The date.** No deck from 1 December to 31 March unless the owner's side says otherwise. Asking gets a yes, and a heated housing to pay for.
+- **The real job.** Nothing we found says any real pile stopped short, was called rock, or let go the next day. The game says that too.
+
 ## Tone
 
 - **Plain, dry and fair.** Short sentences. No long dashes. No jokes at anybody's expense.
